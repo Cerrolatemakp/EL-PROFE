@@ -193,7 +193,11 @@ nav button[aria-selected=true]{background:#f2f4f6;color:#0d0f12}
 .kpis>div{background:var(--panel);border-radius:14px;padding:12px 14px}
 .acts button{border-radius:12px;font-weight:700}
 .a-fold{background:#4b5563;color:#fff}.a-push,.a-three{background:var(--push);color:#fff}.a-call{background:var(--call);color:#fff}
-.score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;color:var(--mute)}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;color:var(--mute)}
+.score .sc.d b{color:#ffb547}.score .sc.d.off b{color:var(--mute)}
+.dstreak{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;margin-bottom:12px}
+.dstreak .big{color:#ffb547}
+.dcal{display:flex;gap:5px;flex-wrap:wrap}.dcal i{width:16px;height:16px;border-radius:4px;background:#2a332f;display:block}.dcal i.on{background:#ffb547}.dcal i.hoy{outline:2px solid var(--ink);outline-offset:1px}
 .score .sc{background:var(--panel);border-radius:14px;padding:12px 14px;text-align:center}
 .score .sc b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
 .score .sc.g b{color:#3ddc84}
@@ -360,6 +364,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </section>
 
 <section class="view" id="v-stats">
+  <div class="panel" style="margin-bottom:12px"><h2>Racha diaria</h2><div class="dstreak" id="s-days"></div><div class="dcal" id="s-dcal"></div><p class="muted" style="margin-top:8px">Cuenta un día cuando respondés al menos una mano (quiz, repaso o Mis FTs). Si un día no jugás, la racha vuelve a cero; el récord queda.</p></div>
   <div class="kpis" id="s-kpis"></div>
   <div class="stats">
     <div class="panel"><h2>Tus spots más flojos</h2><div class="worst" id="s-worst"></div></div>
@@ -859,8 +864,8 @@ async function ftSolveAll(ft,onProg){
 
 // ---------- almacenamiento ----------
 const KEY = 'mttTrainer.v1';
-let store = {hist:[], errs:{}, fth:[], fterrs:{}};
-try { const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.hist)) store = {hist:s.hist, errs:s.errs||{}, sessions:s.sessions||[], fth:s.fth||[], fterrs:s.fterrs||{}}; } catch(e){}
+let store = {hist:[], errs:{}, fth:[], fterrs:{}, days:[], best:0};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.hist)) store = {hist:s.hist, errs:s.errs||{}, sessions:s.sessions||[], fth:s.fth||[], fterrs:s.fterrs||{}, days:Array.isArray(s.days)?s.days:[], best:+s.best||0}; } catch(e){}
 // repaso espaciado: box 0 = se repasa en esta sesión; después 1, 3, 7 y 21 días
 const DAY = 864e5, IV = [0, 1, 3, 7, 21];
 for(const e of Object.values(store.errs)){ if(e.box==null){ e.box = 0; e.due = Date.now(); } delete e.need; }
@@ -868,6 +873,25 @@ function toast(msg){ let t = document.getElementById('toast'); if(!t){ t = docum
 const dueKeys = () => { const now = Date.now(); return Object.keys(store.errs).filter(k=>store.errs[k].due<=now); };
 const inDays = t => { const d = Math.ceil((t-Date.now())/DAY); return d<=0 ? 'hoy' : d===1 ? 'mañana' : `en ${d} días`; };
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){} }
+// ---------- racha diaria: cuenta un día si respondiste al menos una mano (quiz, repaso o Mis FTs), con la fecha local ----------
+const dayStr = t => { const d = new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const dayShift = (s,n) => { const [y,m,d] = s.split('-').map(Number); return dayStr(new Date(y,m-1,d+n,12)); };
+function daysMerge(list){ const set = new Set(store.days); for(const x of list) if(/^\d{4}-\d\d-\d\d$/.test(x)) set.add(x); store.days = [...set].sort(); }
+function streakInfo(){
+  const set = new Set(store.days), today = dayStr(Date.now());
+  let cur = 0, d = set.has(today) ? today : dayShift(today,-1);
+  while(set.has(d)){ cur++; d = dayShift(d,-1); }
+  let best = 0, run = 0, prev = null;
+  for(const x of store.days){ run = prev && dayShift(prev,1)===x ? run+1 : 1; best = Math.max(best,run); prev = x; }
+  best = Math.max(best, store.best||0, cur); store.best = best;
+  return {cur, best, today:set.has(today), total:set.size};
+}
+function markDay(){
+  const today = dayStr(Date.now()); if(store.days.includes(today)) return;
+  const before = streakInfo().best; daysMerge([today]); const s = streakInfo();
+  toast(s.cur===1 ? '🔥 Arrancaste tu racha: 1 día. Volvé mañana para sumar.' : `🔥 Racha de ${s.cur} días seguidos${s.cur>before?': ¡nuevo récord!':''}`);
+}
+daysMerge([...store.hist, ...store.fth].map(h=>dayStr(h.t)));   // días ya jugados antes de esta versión
 
 
 // ---------- sonido (Web Audio, sin archivos) ----------
@@ -1350,6 +1374,7 @@ function answer(a){
   play(a==='fold'||a==='check' ? 'fold' : a==='limp' ? 'chips' : 'chips', a==='push' || (a==='three' && /All-in/.test(o.acts[2]?.[1]||'')) ? 6 : 3);
   setTimeout(()=>play(grade==='ok'?'ok':grade==='mix'?'mix':'bad'), 220);
   const SS = s.ft ? ftSession : session;
+  markDay();
   SS.n++; if(ok){ SS.ok++; if(!s.rev) SS.streak++; } else SS.streak=0;   // el repaso no suma racha
   const id = idOf(s);
   const {rev, ...s0} = s;
@@ -1397,7 +1422,7 @@ function answer(a){
 }
 function renderScore(){
   const S = FTM ? ftSession : session, acc = S.n ? Math.round(S.ok/S.n*100) : 0;
-  $('score').innerHTML = `<div class="sc"><b>${acc}%</b>Acierto</div><div class="sc g"><b>${S.streak}</b>Racha</div><div class="mini">${FTM ? `Esta mesa ${S.ok}/${S.n} · Errores para repasar ${ftErrKeys(FTM.id).length}` : `Sesión ${S.ok}/${S.n} · Repaso hoy ${dueKeys().length}`}</div>`;
+  $('score').innerHTML = `<div class="sc"><b>${acc}%</b>Acierto</div><div class="sc g"><b>${S.streak}</b>Seguidas</div>${(D=>`<div class="sc d${D.today?'':' off'}" title="${D.today?'Ya practicaste hoy':'Jugá una mano hoy para mantener la racha'}"><b>🔥${D.cur}</b>${D.cur===1?'Día':'Días'} de racha</div>`)(streakInfo())}<div class="mini">${FTM ? `Esta mesa ${S.ok}/${S.n} · Errores para repasar ${ftErrKeys(FTM.id).length}` : `Sesión ${S.ok}/${S.n} · Repaso hoy ${dueKeys().length}`}</div>`;
 }
 
 // ---------- matriz ----------
@@ -1544,6 +1569,9 @@ function spotLabel(x){
 }
 let worstRows = [];
 function statsRender(){
+  const D = streakInfo(), set = new Set(store.days), today = dayStr(Date.now());
+  $('s-days').innerHTML = `<div><div class="big">🔥 ${D.cur} día${D.cur===1?'':'s'}</div><span class="muted">racha actual${D.cur&&!D.today?' · jugá hoy para no perderla':''}</span></div><div><div class="big">${D.best}</div><span class="muted">récord de días seguidos</span></div><div><div class="big">${D.total}</div><span class="muted">días practicados</span></div>`;
+  $('s-dcal').innerHTML = Array.from({length:28},(_,i)=>{ const d = dayShift(today,i-27), [,m,dd] = d.split('-'); return `<i class="${set.has(d)?'on':''}${d===today?' hoy':''}" title="${+dd}/${+m}${set.has(d)?' · practicaste':''}"></i>`; }).join('');
   const h = store.hist, n=h.length, ok=h.filter(x=>x.ok).length;
   const last = h.slice(-100), lok = last.filter(x=>x.ok).length;
   const lossBB = h.filter(x=>x.unit==='BB').reduce((a,x)=>a+(x.loss||0),0), lossP = h.filter(x=>x.unit==='%').reduce((a,x)=>a+(x.loss||0),0), lossBI = h.filter(x=>x.unit==='bi').reduce((a,x)=>a+(x.loss||0),0);
@@ -1624,6 +1652,7 @@ function importData(txt){
   const fseen = new Set(store.fth.map(h=>h.t+'|'+h.k+'|'+h.key)); for(const h of st.fth||[]) if(!fseen.has(h.t+'|'+h.k+'|'+h.key)) store.fth.push(h);
   store.fth.sort((a,b)=>a.t-b.t); if(store.fth.length>3000) store.fth = store.fth.slice(-3000);
   for(const [id,e] of Object.entries(st.fterrs||{})) if(!store.fterrs[id]) store.fterrs[id] = e;
+  daysMerge([...(Array.isArray(st.days)?st.days:[]), ...st.hist.map(h=>dayStr(h.t)), ...(st.fth||[]).map(h=>dayStr(h.t))]); store.best = Math.max(store.best||0, +st.best||0); streakInfo();
   let nf = 0; for(const f of Array.isArray(d.fts)?d.fts:[]){ const c = ftClean(f, f && f.id); if(c && !FTS[c.id]){ ftSave(c); nf++; } }
   save(); statsRender(); renderScore(); ftRenderHome();
   return `Listo: sumé ${nh} mano${nh===1?'':'s'} al historial y ${ne} error${ne===1?'':'es'} al repaso${nf?` y ${nf} mesa${nf===1?'':'s'} final${nf===1?'':'es'}`:''}.`;
@@ -1640,7 +1669,7 @@ $('x-imp').addEventListener('click', ()=>$('x-file').click());
 $('x-file').addEventListener('change', e=>{ const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{ $('x-msg').textContent = importData(r.result); e.target.value=''; }; r.readAsText(f); });
 $('x-copy').addEventListener('click', async ()=>{ const t = exportTxt(); $('x-txt').value = t; try{ await navigator.clipboard.writeText(t); $('x-msg').textContent = 'Copiado. Pegalo en el otro dispositivo.'; }catch(e){ $('x-txt').select(); $('x-msg').textContent = 'Seleccioné el texto: copialo a mano.'; } });
 $('x-paste').addEventListener('click', ()=>{ $('x-msg').textContent = importData($('x-txt').value.trim()); });
-$('dlg-yes').addEventListener('click', ()=>{ store={hist:[],errs:{},sessions:[],fth:[],fterrs:{}}; save(); $('dlg').classList.remove('on'); statsRender(); renderScore(); });
+$('dlg-yes').addEventListener('click', ()=>{ store={hist:[],errs:{},sessions:[],fth:[],fterrs:{},days:[],best:0}; save(); $('dlg').classList.remove('on'); statsRender(); renderScore(); });
 
 // ---------- Mis FTs: mesas propias (guardadas en la base del artefacto o en el navegador) ----------
 const FTK = 'mttTrainer.fts', FTRK = 'mttTrainer.ftres';
