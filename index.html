@@ -372,6 +372,12 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
 .sty b.lo{color:#ffb86b}.sty b.ti{color:#93c5fd}.sty b.okr{color:var(--ok)}.stytip{background:#1b211f;border-radius:10px;padding:10px 12px;font-size:14px}
 .stywide{grid-column:1/-1}
 #an-leaks .w{grid-template-columns:minmax(0,1fr) auto}
+.anatl{margin:4px 0 2px;font-size:13px}.anatl summary{cursor:pointer;color:var(--mute);min-height:32px;display:flex;align-items:center}
+.tls{padding:6px 0;border-top:1px dashed var(--line);line-height:1.9}.tlb{display:inline-flex;gap:2px;vertical-align:middle}.tlb .card{width:22px;font-size:15px;aspect-ratio:auto;padding:1px 0;background:#fbfbf8;border-radius:4px;color:#111}
+.tlb .card.r{color:#d11}.tlb .card.b{color:#1d4ed8}.tlb .card.g{color:#15803d}
+.tla{display:inline-block;background:#222a27;border-radius:6px;padding:0 7px;margin:2px 4px 2px 0}.tla.me{background:#3a2f12;color:#ffd58a;font-weight:700}.tla.f{color:var(--mute)}
+.anafb{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0}.anafb select{min-height:40px;border-radius:10px;background:#1c2320;color:var(--ink);border:1px solid var(--line);padding:0 8px;font:inherit;font-size:14px}
+.hud td:first-child{font-weight:600}
 </style>
 </head>
 <body>
@@ -2311,7 +2317,7 @@ function hhParse(txt){
   const L = txt.split('\n').map(x=>x.trim()).filter(Boolean);
   const H = {id:null, seats:[], btn:null, max:null, sbC:0, bbC:0, hero:null, cards:null, posts:{}, antes:[], acts:[], board:null, turn:null, river:null, sbName:null, bbName:null};
   const head = L.find(l=>/hand|mano|game/i.test(l)) || L[0] || '';
-  const mid = head.match(/(?:Hand|Mano|Game)\s*(?:#|No\.?|:)?\s*([A-Z]*[-\d]{5,})/i); if(mid) H.id = mid[1];
+  const mid = head.match(/(?:Hand ?Id|Hand|Mano|Game)\s*(?:#|No\.?|:)?\s*#?\s*([A-Z]*[-\d]{5,})/i); if(mid) H.id = mid[1];
   const lv = L.slice(0,3).join(' ').match(/\(\s*[$€£]?\s*([\d.,]+)\s*\/\s*[$€£]?\s*([\d.,]+)/); if(lv){ H.sbC = hhNum(lv[1]); H.bbC = hhNum(lv[2]); }
   let phase = 'head', names = [];
   const who = l => names.find(n => l.startsWith(n+':') || l.startsWith(n+' '));
@@ -2331,7 +2337,7 @@ function hhParse(txt){
     const r = l.slice(n.length).replace(/^:?\s*/,''), allin = /all-?in|allin/i.test(r);
     if((m = r.match(/^posts (?:the )?(small blind|big blind|ante|small & big blinds)\s*[$€£]?\s*([\d.,]+)/i))){
       const v = hhNum(m[2]), t = m[1].toLowerCase();
-      if(t==='ante') H.antes.push({name:n, v}); else { H.posts[n] = (H.posts[n]||0) + v; if(t==='small blind'){ H.sbName = n; if(!H.sbC) H.sbC = v; } if(t==='big blind'){ H.bbName = n; if(!H.bbC) H.bbC = v; } }
+      if(t==='ante') H.antes.push({name:n, v}); else { H.posts[n] = (H.posts[n]||0) + v; if(t==='small blind'){ H.sbName = n; if(!H.sbC) H.sbC = v; } if(t==='big blind'){ H.bbName = n; if(!allin) H.bbPost = v; if(!H.bbC) H.bbC = v; } }
       continue;
     }
     if(!['pre','flop','turn','river'].includes(phase)) continue;
@@ -2342,6 +2348,7 @@ function hhParse(txt){
     else if((m = r.match(/^bets\s*[$€£]?\s*([\d.,]+)/i))) H.acts.push({name:n, st, kind:'bet', add:hhNum(m[1]), allin});
     else if((m = r.match(/^raises\s*(?:[$€£]?\s*([\d.,]+)\s*)?to\s*[$€£]?\s*([\d.,]+)/i))) H.acts.push({name:n, st, kind:'raise', to:hhNum(m[2]), allin});
   }
+  if(H.bbPost) H.bbC = H.bbPost;   // la ciega posteada manda (el encabezado puede traer el ante en el medio)
   return H;
 }
 // historial -> mano en BB con posiciones del trainer
@@ -2656,9 +2663,62 @@ function anaHand(h,opt={}){
   if(h.board) h.acts.forEach((x,j)=>{ if(x.name!==me || x.st==='pre' || done.has(j) || (x.kind==='check' && !x.face)) return; const d = anaInfo(h,j); if(d) decs.push(d); });
   return decs;
 }
+// --- v34: la mano completa, stats tipo HUD y filtros ---
+const KC = {fold:'F', check:'X', call:'C', bet:'B', raise:'R'}, KV = {F:'fold', X:'check', C:'call', B:'bet', R:'raise'};
+function anaTl(h){ return h.acts.map(x=>[x.st[0], h.pos[x.name], KC[x.kind], +(+x.to||0).toFixed(1), +(+x.add||0).toFixed(1), x.allin?1:0, x.name===h.hero?1:0, +(+x.pot||0).toFixed(1)]); }
+const fOf = d => { try{ return d.cx ? d.cx.f : anaGrade(d.s,d.a).f; }catch(e){ return null; } };
+function anaHud(h,decs){
+  const me = h.hero, pre = h.acts.filter(x=>x.st==='pre'), mine = pre.filter(x=>x.name===me);
+  if(!mine.length) return null;
+  const first = mine[0], i0 = pre.indexOf(first), before = pre.slice(0,i0), rb = before.filter(x=>x.kind==='raise');
+  const hud = {vp: mine.some(x=>x.kind==='call'||x.kind==='raise') ? 1 : 0, pf: mine.some(x=>x.kind==='raise') ? 1 : 0};
+  if(rb.length===1){ hud.t3o = 1; hud.t3 = first.kind==='raise' ? 1 : 0; }
+  if(!rb.length && first.kind==='raise' && pre.slice(i0+1).some(x=>x.name!==me && x.kind==='raise') && mine[1]){ hud.f3o = 1; hud.f3 = mine[1].kind==='fold' ? 1 : 0; }
+  const lastR = pre.filter(x=>x.kind==='raise').pop(), fl = h.acts.filter(x=>x.st==='flop'), hf = fl.find(x=>x.name===me);
+  if(lastR && lastR.name===me && !lastR.allin && hf && !fl.slice(0,fl.indexOf(hf)).some(x=>x.kind==='bet')){ hud.cbo = 1; hud.cb = hf.kind==='bet' ? 1 : 0; }
+  const d0 = decs[0]; if(d0 && !d0.skip && d0.grade!=='info' && !['post','pdef'].includes(d0.s.type)){ const f = fOf(d0); if(f){ hud.mvp = 1-(f.fold||0)-(f.check||0); hud.mpf = (f.raise||0)+(f.push||0)+(f.three||0); } }
+  const pick = (types,fn) => { const d = decs.find(x=>!x.skip && types.includes(x.s.type)); const f = d && fOf(d); return f ? fn(f) : null; };
+  if(hud.t3o) hud.m3 = pick(['def','sq'], f=>f.three||0);
+  if(hud.f3o) hud.mf3 = pick(['v3'], f=>f.fold||0);
+  if(hud.cbo) hud.mcb = pick(['post'], f=>1-(f.check||0));
+  return hud;
+}
+function anaHudHtml(recs){
+  const H = recs.map(r=>r.hud).filter(Boolean).map(x=>({...x, o:1})); if(H.length<5) return '';
+  const pc = x => Math.round(x*100)+'%';
+  const stat = (lab, o, v, mk, tip) => { const L = H.filter(x=>x[o]); if(!L.length) return ''; const me = L.reduce((a,x)=>a+(x[v]||0),0)/L.length;
+    const M = L.filter(x=>x[mk]!=null), mo = M.length ? M.reduce((a,x)=>a+x[mk],0)/M.length : null, mme = M.length ? M.reduce((a,x)=>a+(x[v]||0),0)/M.length : null;
+    return `<tr><td>${lab}<br><span class="muted">${tip}</span></td><td>${L.length}</td><td><b>${pc(me)}</b></td><td>${mo!=null && M.length>=3 ? `${pc(mo)}${M.length<L.length?`<br><span class="muted">vos ${pc(mme)} en esas ${M.length}</span>`:''}` : '—'}</td></tr>`; };
+  const rows = [stat('VPIP','o','vp','mvp','pusiste fichas voluntariamente preflop'), stat('PFR','o','pf','mpf','subiste preflop (open, 3bet, all-in)'),
+    stat('3bet','t3o','t3','m3','resubiste contra un open'), stat('Fold vs 3bet','f3o','f3','mf3','abriste, te resubieron y foldeaste'), stat('C-bet en el flop','cbo','cb','mcb','apostaste el flop como agresor')].join('');
+  return `<div class="cap">Tus stats tipo HUD</div><table class="ptab hud"><thead><tr><th>Stat</th><th>Veces</th><th>Vos</th><th>Modelo (mismas manos)</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function anaTlHtml(rec){
+  const tl = rec.tl; if(!tl || !tl.length) return '';
+  const bd = rec.bd || [], ST = {p:'Preflop', f:'Flop', t:'Turn', r:'River'}, cardsOf = st => st==='f' ? bd.slice(0,3) : st==='t' ? bd.slice(0,4) : st==='r' ? bd.slice(0,5) : [];
+  const verb = x => { const k = KV[x[2]]; return k==='fold'?'fold':k==='check'?'check':k==='call'?(x[5]?'paga all-in':`paga ${fmtN(x[3])}`):k==='bet'?(x[5]?`all-in ${fmtN(x[4])}`:`apuesta ${fmtN(x[4])}`):(x[5]?`all-in a ${fmtN(x[3])}`:`sube a ${fmtN(x[3])}`); };
+  let out = '', cur = null, folds = 0;
+  const flush = () => { if(folds){ out += `<span class="tla f">${folds} fold${folds>1?'s':''}</span>`; folds = 0; } };
+  for(const x of tl){
+    if(x[0]!==cur){ flush(); if(cur) out += '</div>'; cur = x[0]; const c = cardsOf(cur);
+      out += `<div class="tls"><b>${ST[cur]}</b>${c.length?` <span class="tlb">${c.filter(Boolean).map(cardHtml).join('')}</span>`:''} <span class="muted">bote ${fmtN(x[7])} BB</span><br>`; }
+    if(KV[x[2]]==='fold' && !x[6]){ folds++; continue; }
+    flush(); out += `<span class="tla${x[6]?' me':''}">${POSN[x[1]]||x[1]}${x[6]?' (vos)':''} ${verb(x)}</span>`;
+  }
+  flush(); if(cur) out += '</div>';
+  return `<details class="anatl"><summary>Ver la mano completa</summary>${out}</details>`;
+}
+function anaFilt(){
+  const t = $('an-ft') ? $('an-ft').value : '', p = $('an-fp') ? $('an-fp').value : '', ob = $('an-onlybad') && $('an-onlybad').checked;
+  let n = 0; for(const el of document.querySelectorAll('#an-list .anah')){
+    const ok = (!ob || el.classList.contains('hasbad')) && (!t || (' '+el.dataset.t+' ').includes(' '+t+' ')) && (!p || el.dataset.p===p);
+    el.hidden = !ok; if(ok) n++; }
+  if($('an-fn')) $('an-fn').textContent = `${n} mano${n===1?'':'s'}`;
+}
 function anaRecord(h,decs,src){
   const id = h.id ? 'h'+h.id : 'm'+Date.now()+Math.random().toString(36).slice(2,6);
   const rec = {id, t:Date.now(), src, cards:h.cards, pos:h.pos[h.hero], S:+h.st[h.hero].toFixed(1), fmt:h.fmt,
+    ...(src==='hh' ? {tl:anaTl(h), bd:[...(h.board||[]), h.turn, h.river].filter(Boolean), hud:anaHud(h,decs)} : {}),
     dec: decs.map(d => d.skip ? {skip:d.skip, real:d.real} : {s:d.s, a:d.a, grade:d.grade, best:d.best, loss:d.loss, unit:d.unit, title:d.title, notes:d.notes, real:d.real, pf:(d.grade==='info'?null:pfOf(d)), ...(d.cx?{cx:d.cx}:{})})};
   const j = ANA.findIndex(x=>x.id===id); if(j>=0) ANA.splice(j,1);
   ANA.push(rec); return rec;
@@ -2749,8 +2809,9 @@ function anaBody(d){
 function anaHandHtml(rec,base){
   const cards = rec.cards.map(cardHtml).join(''), dd = rec.dec;
   const bad = dd.filter(d=>d.grade==='bad').length;
-  return `<div class="anah${bad?' hasbad':''}"><div class="anahh"><div class="cards">${cards}</div><div><b>${POSN[rec.pos]||rec.pos} · ${fmtN(rec.S)} BB</b><span class="muted">${rec.id && rec.id[0]==='h' ? 'Mano #'+esc(rec.id.slice(1)) : 'Carga manual'} · ${fmtName(rec.fmt)}</span></div></div>
-    ${dd.length ? dd.map((d,j)=>anaRow(d,base+j)).join('') : '<p class="muted">No hay decisiones tuyas para analizar (por ejemplo, foldeaste en el BB sin que nadie suba).</p>'}</div>`;
+  const ts = [...new Set(dd.filter(d=>!d.skip && d.s).map(d=>d.s.type))].join(' ');
+  return `<div class="anah${bad?' hasbad':''}" data-t="${ts}" data-p="${rec.pos}"><div class="anahh"><div class="cards">${cards}</div><div><b>${POSN[rec.pos]||rec.pos} · ${fmtN(rec.S)} BB</b><span class="muted">${rec.id && rec.id[0]==='h' ? 'Mano #'+esc(rec.id.slice(1)) : 'Carga manual'} · ${fmtName(rec.fmt)}</span></div></div>
+    ${dd.length ? dd.map((d,j)=>anaRow(d,base+j)).join('') : '<p class="muted">No hay decisiones tuyas para analizar (por ejemplo, foldeaste en el BB sin que nadie suba).</p>'}${anaTlHtml(rec)}</div>`;
 }
 // --- v33: tu estilo vs el modelo (mismas manos) y fugas por dirección ---
 const SGRP = [
@@ -2809,11 +2870,12 @@ function anaShow(recs,info){
     <h2>${many?`Resultado: ${recs.length} manos`:'Resultado'}</h2>
     <div class="kpis"><div><div class="big">${D.length}</div><span class="muted">decisiones analizadas</span></div><div><div class="big">${D.length?Math.round((ok+mix)/D.length*100):0}%</div><span class="muted">correctas o mixtas</span></div><div><div class="big">${bad}</div><span class="muted">errores</span></div><div><div class="big">${fmtN(loss)} BB</div><span class="muted">EV perdido (spots con EV)</span></div></div>
     ${info?`<p class="muted">${info}</p>`:''}
-    ${D.length>=3?`<details class="anman"${many?' open':''}><summary><b>Tu estilo en estas manos vs el modelo</b></summary>${anaStyleHtml(D)}</details>`:''}
-    ${many?`<label class="anaf"><input type="checkbox" id="an-onlybad" checked> Mostrar solo las manos con errores</label>`:''}
-    <div class="analist${many?' onlybad':''}" id="an-list">${html}</div></div>`;
+    ${D.length>=3?`<details class="anman"${many?' open':''}><summary><b>Tu estilo en estas manos vs el modelo</b></summary>${anaHudHtml(recs)}${anaStyleHtml(D)}</details>`:''}
+    ${many?(()=>{ const ts = [...new Set(D.map(d=>d.s.type))], ps = [...new Set(recs.map(r=>r.pos))].sort((a,b)=>POS['9max'].indexOf(a)-POS['9max'].indexOf(b));
+      return `<div class="anafb"><label class="anaf"><input type="checkbox" id="an-onlybad"${bad?' checked':''}> Solo manos con errores</label><select id="an-ft" aria-label="Filtrar por spot"><option value="">Todos los spots</option>${ts.map(t=>`<option value="${t}">${TNAME[t]||t}</option>`).join('')}</select><select id="an-fp" aria-label="Filtrar por posición"><option value="">Todas las posiciones</option>${ps.map(p=>`<option value="${p}">${POSN[p]||p}</option>`).join('')}</select><span class="muted" id="an-fn"></span></div>`; })():''}
+    <div class="analist" id="an-list">${html}</div></div>`;
+  anaFilt();
   if(recs.length===1){ const first = $('an-list').querySelector('details.anad'); if(first){ first.open = true; anaOpen(first); } }
-  if(many && !bad) $('an-list').classList.remove('onlybad');
   $('an-out').scrollIntoView({behavior:'smooth', block:'start'});
 }
 function anaOpen(el){
@@ -2854,7 +2916,7 @@ function anaHist(){
   const rows = Object.entries(by).sort((a,b)=>b[1].bad-a[1].bad || b[1].loss-a[1].loss);
   anaLeakRows = rows.map(([t,g])=>{ const fm = {}; D.filter(d=>d.s.type===t).forEach(d=>{ const f = d.rec.fmt||'9max'; fm[f]=(fm[f]||0)+1; }); return {t, fmt: Object.entries(fm).sort((a,b)=>b[1]-a[1])[0]?.[0]||'9max'}; });
   $('an-leaks').innerHTML = rows.length ? rows.map(([t,g],i)=>`<div class="w"><span>${TNAME[t]||t}<br><span class="muted">${g.bad}/${g.n} errores${g.loss>=0.05?' · '+fmtN(g.loss)+' BB':''}</span></span>${QTYPE[t]&&g.bad?`<button data-i="${i}">Practicar</button>`:'<span></span>'}</div>`).join('') : '<p class="muted">Todavía no analizaste manos.</p>';
-  $('an-style').innerHTML = anaStyleHtml(D);
+  $('an-style').innerHTML = anaHudHtml(ANA) + anaStyleHtml(D);
   const E = D.filter(d=>d.grade==='bad').slice(-25).reverse();
   anaHistE = E;
   $('an-hist').innerHTML = E.length ? E.map((d,i)=>`<div class="w"><span><b>${HANDS[d.s.k]}</b> · ${esc(d.title)}<br><span class="muted">Hiciste ${esc(d.real||ANm(d.s,d.a))} · mejor ${ANm(d.s,d.best)}</span></span>${d.cx?'':`<button data-i="${i}">Practicar</button>`}</div>`).join('') : '<p class="muted">Sin errores guardados.</p>';
@@ -2945,10 +3007,11 @@ $('am-go').addEventListener('click', ()=>{
   const decs = anaHand(h).slice(-1);   // en la carga manual solo cuenta la decisión que describiste (en vs 3bet, no el open previo)
   const rec = anaRecord(h, decs, 'man'); anaSave(); anaHist(); anaShow([rec]); markDay(); save();
 });
+$('an-out').addEventListener('change', e=>{ if(e.target.id==='an-ft' || e.target.id==='an-fp') anaFilt(); });
 $('an-out').addEventListener('toggle', e=>{ if(e.target.matches && e.target.matches('details.anad') && e.target.open) anaOpen(e.target); }, true);
 $('an-out').addEventListener('click', e=>{
   const p = e.target.closest('.an-prac'); if(p){ const d = anaCur[+p.closest('details.anad').dataset.j]; if(d) anaPractice(d); return; }
-  if(e.target.id==='an-onlybad') $('an-list').classList.toggle('onlybad', e.target.checked);
+  if(e.target.id==='an-onlybad') anaFilt();
 });
 $('an-hist').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b && anaHistE[+b.dataset.i]) anaPractice(anaHistE[+b.dataset.i]); });
 $('an-clear').addEventListener('click', ()=>{ if(!ANA.length) return; if(!confirmClear){ confirmClear = true; $('an-clear').textContent = '¿Seguro? Tocá de nuevo'; setTimeout(()=>{ confirmClear = false; $('an-clear').textContent = 'Borrar'; }, 4000); return; } confirmClear = false; $('an-clear').textContent = 'Borrar'; ANA = []; anaSave(); anaHist(); });
