@@ -369,6 +369,9 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
 @media (max-width:420px){nav button{padding:0 7px;font-size:14px}#snd{padding:0 8px}}
 .anad.info{border-left-color:#3b82f6}.anad.info .g{color:#93c5fd}
 #an-pay{min-height:60px}
+.sty b.lo{color:#ffb86b}.sty b.ti{color:#93c5fd}.sty b.okr{color:var(--ok)}.stytip{background:#1b211f;border-radius:10px;padding:10px 12px;font-size:14px}
+.stywide{grid-column:1/-1}
+#an-leaks .w{grid-template-columns:minmax(0,1fr) auto}
 </style>
 </head>
 <body>
@@ -521,6 +524,7 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
       <div class="stats anast">
         <div><h3 class="fh">Dónde te equivocás más</h3><div class="worst" id="an-leaks"></div></div>
         <div><h3 class="fh">Últimos errores</h3><div class="anlist" id="an-hist"></div></div>
+        <div class="stywide"><h3 class="fh">Tu estilo vs el modelo</h3><div id="an-style"></div></div>
       </div>
       <p class="muted" style="margin-top:12px">Cómo se analiza: cada decisión se lleva al spot más parecido del trainer (posición, stack efectivo redondeado al modelo más cercano y acción previa) y se califica con el mismo criterio que el quiz. Es chip EV, salvo que pegues los premios de la mesa final (ICM). El postflop solo se analiza en el flop, con dos jugadores, cuando el que subió último preflop decide si hacer c-bet o el otro enfrenta esa c-bet; el modelo es a 50 BB con posiciones fijas (por ejemplo BTN vs BB), así que en otros spots es una referencia. En turn, river y botes multiway no hay solver: te muestra las cuentas (precio, MDF, outs) sin calificar. Lo que el modelo no cubre (limps de varios, 5bets) se marca como "sin analizar".</p>
     </div>
@@ -2655,7 +2659,7 @@ function anaHand(h,opt={}){
 function anaRecord(h,decs,src){
   const id = h.id ? 'h'+h.id : 'm'+Date.now()+Math.random().toString(36).slice(2,6);
   const rec = {id, t:Date.now(), src, cards:h.cards, pos:h.pos[h.hero], S:+h.st[h.hero].toFixed(1), fmt:h.fmt,
-    dec: decs.map(d => d.skip ? {skip:d.skip, real:d.real} : {s:d.s, a:d.a, grade:d.grade, best:d.best, loss:d.loss, unit:d.unit, title:d.title, notes:d.notes, real:d.real, ...(d.cx?{cx:d.cx}:{})})};
+    dec: decs.map(d => d.skip ? {skip:d.skip, real:d.real} : {s:d.s, a:d.a, grade:d.grade, best:d.best, loss:d.loss, unit:d.unit, title:d.title, notes:d.notes, real:d.real, pf:(d.grade==='info'?null:pfOf(d)), ...(d.cx?{cx:d.cx}:{})})};
   const j = ANA.findIndex(x=>x.id===id); if(j>=0) ANA.splice(j,1);
   ANA.push(rec); return rec;
 }
@@ -2748,6 +2752,52 @@ function anaHandHtml(rec,base){
   return `<div class="anah${bad?' hasbad':''}"><div class="anahh"><div class="cards">${cards}</div><div><b>${POSN[rec.pos]||rec.pos} · ${fmtN(rec.S)} BB</b><span class="muted">${rec.id && rec.id[0]==='h' ? 'Mano #'+esc(rec.id.slice(1)) : 'Carga manual'} · ${fmtName(rec.fmt)}</span></div></div>
     ${dd.length ? dd.map((d,j)=>anaRow(d,base+j)).join('') : '<p class="muted">No hay decisiones tuyas para analizar (por ejemplo, foldeaste en el BB sin que nadie suba).</p>'}</div>`;
 }
+// --- v33: tu estilo vs el modelo (mismas manos) y fugas por dirección ---
+const SGRP = [
+  ['rfi','Primera entrada (open, push, SB)',['push','open','bvb','icmpush']],
+  ['def','Defensa vs open',['def']],
+  ['vsai','Contra un all-in',['call','mwc','mwo','icmcall']],
+  ['sq','Squeeze',['sq']],
+  ['v3','Vs 3bet',['v3']],
+  ['v4','Vs 4bet all-in',['v4']],
+  ['bvl','BB vs limp de la SB (subir)',['bvl']],
+  ['post','C-bet en el flop',['post']],
+  ['pdef','Defensa vs c-bet',['pdef']]];
+const QTYPE = {push:'push',open:'open',def:'def',v3:'v3',call:'call',bvb:'bvb',bvl:'bvl',mwc:'mw',mwo:'mw',sq:'sq',post:'post',pdef:'pdef'};
+const PASSIVE = new Set(['fold','check']);
+function pfOf(d){   // probabilidad de que el modelo juegue (no fold / no check) con la misma mano
+  if(d.pf!=null) return d.pf;
+  let f = null;
+  try{ f = d.cx ? d.cx.f : anaGrade(d.s,d.a).f; }catch(e){ return d.pf = null; }
+  if(!f) return d.pf = null;
+  return d.pf = 1 - (f.fold||0) - (f.check||0);
+}
+function anaStyle(D){
+  const rows = [];
+  for(const [id,lab,types] of SGRP){
+    const L = D.filter(d=>types.includes(d.s.type) && pfOf(d)!=null); if(!L.length) continue;
+    const me = L.filter(d=>!PASSIVE.has(d.a)).length/L.length, mo = L.reduce((a,d)=>a+pfOf(d),0)/L.length;
+    const tight = L.filter(d=>d.grade==='bad' && PASSIVE.has(d.a) && pfOf(d)>=0.5).length, loose = L.filter(d=>d.grade==='bad' && !PASSIVE.has(d.a) && pfOf(d)<0.5).length;
+    rows.push({id, lab, n:L.length, me, mo, tight, loose, types});
+  }
+  return rows;
+}
+function anaStyleHtml(D){
+  const rows = anaStyle(D); if(!rows.length) return '<p class="muted">Todavía no hay decisiones para comparar.</p>';
+  const pc = x => Math.round(x*100)+'%';
+  const read = r => r.n<5 ? '<span class="muted">pocas manos</span>' : r.me-r.mo>=0.08 ? '<b class="lo">más loose</b>' : r.mo-r.me>=0.08 ? '<b class="ti">más tight</b>' : '<b class="okr">en línea</b>';
+  const verb = id => id==='post' ? 'Apostaste' : id==='bvl' ? 'Subiste' : 'Jugaste';
+  return `<table class="ptab sty"><thead><tr><th>Spot</th><th>Manos</th><th>Vos</th><th>Modelo</th><th>Lectura</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.lab}</td><td>${r.n}</td><td>${pc(r.me)}</td><td>${pc(r.mo)}</td><td>${read(r)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted">"Vos" es cuántas veces jugaste (no fold ni check) y "Modelo" cuánto jugaría el trainer con esas mismas manos. Errores por dirección: ${rows.reduce((a,r)=>a+r.tight,0)} por foldear de más y ${rows.reduce((a,r)=>a+r.loose,0)} por jugar de más.</p>
+    ${(()=>{ const big = rows.filter(r=>r.n>=5 && Math.abs(r.me-r.mo)>=0.08).sort((a,b)=>Math.abs(b.me-b.mo)-Math.abs(a.me-a.mo))[0];
+      return big ? `<p class="stytip">Lo más claro para corregir: en <b>${big.lab}</b> ${big.me>big.mo?'jugás':'jugás solo'} ${pc(big.me)} de las veces contra ${pc(big.mo)} del modelo con las mismas manos. ${big.me>big.mo?'Te sobran manos: foldeá más las del borde del rango.':'Te faltan manos: estás dejando pasar spots rentables con las del borde del rango.'}</p>` : ''; })()}`;
+}
+function anaLeakPractice(type, fmt){
+  const qt = QTYPE[type]; if(!qt) return;
+  $('f-phase').value = 'chip'; syncTypeOptions(); $('f-fmt').value = fmt; fillPos($('f-pos'),fmt,true);
+  $('f-type').value = qt; $('f-pos').value = 'all'; $('f-stack').value = 'all'; $('f-hands').value = 'edge';
+  show('quiz'); fsum(); newSpot(); toast(`Práctica de ${TNAME[type]||type}: manos límite, que es donde más se falla.`);
+}
 function anaShow(recs,info){
   anaCur = recs.flatMap(r=>r.dec);
   const D = anaCur.filter(d=>!d.skip && d.grade!=='info'), ok = D.filter(d=>d.grade==='ok').length, mix = D.filter(d=>d.grade==='mix').length, bad = D.filter(d=>d.grade==='bad').length;
@@ -2759,6 +2809,7 @@ function anaShow(recs,info){
     <h2>${many?`Resultado: ${recs.length} manos`:'Resultado'}</h2>
     <div class="kpis"><div><div class="big">${D.length}</div><span class="muted">decisiones analizadas</span></div><div><div class="big">${D.length?Math.round((ok+mix)/D.length*100):0}%</div><span class="muted">correctas o mixtas</span></div><div><div class="big">${bad}</div><span class="muted">errores</span></div><div><div class="big">${fmtN(loss)} BB</div><span class="muted">EV perdido (spots con EV)</span></div></div>
     ${info?`<p class="muted">${info}</p>`:''}
+    ${D.length>=3?`<details class="anman"${many?' open':''}><summary><b>Tu estilo en estas manos vs el modelo</b></summary>${anaStyleHtml(D)}</details>`:''}
     ${many?`<label class="anaf"><input type="checkbox" id="an-onlybad" checked> Mostrar solo las manos con errores</label>`:''}
     <div class="analist${many?' onlybad':''}" id="an-list">${html}</div></div>`;
   if(recs.length===1){ const first = $('an-list').querySelector('details.anad'); if(first){ first.open = true; anaOpen(first); } }
@@ -2801,12 +2852,15 @@ function anaHist(){
   $('an-kpis').innerHTML = `<div><div class="big">${ANA.length}</div><span class="muted">manos</span></div><div><div class="big">${D.length}</div><span class="muted">decisiones</span></div><div><div class="big">${D.length?Math.round(ok/D.length*100):0}%</div><span class="muted">correctas o mixtas</span></div><div><div class="big">${fmtN(loss)} BB</div><span class="muted">EV perdido (spots con EV)</span></div>`;
   const by = {}; for(const d of D){ const g = by[d.s.type] || (by[d.s.type] = {n:0, bad:0, loss:0}); g.n++; if(d.grade==='bad') g.bad++; if(d.unit==='BB' && d.loss) g.loss += d.loss; }
   const rows = Object.entries(by).sort((a,b)=>b[1].bad-a[1].bad || b[1].loss-a[1].loss);
-  $('an-leaks').innerHTML = rows.length ? rows.map(([t,g])=>`<div class="w"><span>${TNAME[t]||t}</span><span>${g.bad}/${g.n} errores</span><span>${g.loss>=0.05?fmtN(g.loss)+' BB':''}</span></div>`).join('') : '<p class="muted">Todavía no analizaste manos.</p>';
+  anaLeakRows = rows.map(([t,g])=>{ const fm = {}; D.filter(d=>d.s.type===t).forEach(d=>{ const f = d.rec.fmt||'9max'; fm[f]=(fm[f]||0)+1; }); return {t, fmt: Object.entries(fm).sort((a,b)=>b[1]-a[1])[0]?.[0]||'9max'}; });
+  $('an-leaks').innerHTML = rows.length ? rows.map(([t,g],i)=>`<div class="w"><span>${TNAME[t]||t}<br><span class="muted">${g.bad}/${g.n} errores${g.loss>=0.05?' · '+fmtN(g.loss)+' BB':''}</span></span>${QTYPE[t]&&g.bad?`<button data-i="${i}">Practicar</button>`:'<span></span>'}</div>`).join('') : '<p class="muted">Todavía no analizaste manos.</p>';
+  $('an-style').innerHTML = anaStyleHtml(D);
   const E = D.filter(d=>d.grade==='bad').slice(-25).reverse();
   anaHistE = E;
   $('an-hist').innerHTML = E.length ? E.map((d,i)=>`<div class="w"><span><b>${HANDS[d.s.k]}</b> · ${esc(d.title)}<br><span class="muted">Hiciste ${esc(d.real||ANm(d.s,d.a))} · mejor ${ANm(d.s,d.best)}</span></span>${d.cx?'':`<button data-i="${i}">Practicar</button>`}</div>`).join('') : '<p class="muted">Sin errores guardados.</p>';
 }
-let anaHistE = [];
+let anaHistE = [], anaLeakRows = [];
+$('an-leaks').addEventListener('click', e=>{ const b = e.target.closest('button'); const r = b && anaLeakRows[+b.dataset.i]; if(r) anaLeakPractice(r.t, r.fmt); });
 const AN_EX = `PokerStars Hand #250000000001: Tournament #3800000001, $10+$1 USD Hold'em No Limit - Level VIII (150/300) - 2026/12/20 21:10:00 ET
 Table '3800000001 7' 9-max Seat #5 is the button
 Seat 1: Lucho88 (9450 in chips)
