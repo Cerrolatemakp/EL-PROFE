@@ -367,6 +367,8 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
 #an-hist .w{grid-template-columns:minmax(0,1fr) auto}
 #an-hist{max-height:420px;overflow:auto}
 @media (max-width:420px){nav button{padding:0 7px;font-size:14px}#snd{padding:0 8px}}
+.anad.info{border-left-color:#3b82f6}.anad.info .g{color:#93c5fd}
+#an-pay{min-height:60px}
 </style>
 </head>
 <body>
@@ -506,6 +508,10 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
         <p class="ffmsg" id="am-msg" role="alert"></p>
         <div class="row"><button class="primary" id="am-go">Analizar esta mano</button></div>
       </details>
+      <details class="anman" id="an-icm"><summary><b>Mesa final con ICM</b> <span class="muted">(opcional)</span></summary>
+        <p class="muted">Si pegás los premios que quedan, las decisiones de all-in o fold con 20 BB o menos y los calls contra un all-in se calculan con ICM exacto y los stacks reales de la mano (el mismo motor de Mis FTs). Usalo solo con manos de la mesa final: supone que en la mesa están todos los que quedan.</p>
+        <textarea id="an-pay" rows="2" placeholder="Premios del 1º en adelante, ej: 15000 10500 7600 5800 4400 3300 2500 1900 1400"></textarea>
+      </details>
       <p class="ffmsg" id="an-msg" role="alert"></p>
     </div>
     <div id="an-out"></div>
@@ -516,7 +522,7 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
         <div><h3 class="fh">Dónde te equivocás más</h3><div class="worst" id="an-leaks"></div></div>
         <div><h3 class="fh">Últimos errores</h3><div class="anlist" id="an-hist"></div></div>
       </div>
-      <p class="muted" style="margin-top:12px">Cómo se analiza: cada decisión se lleva al spot más parecido del trainer (posición, stack efectivo redondeado al modelo más cercano y acción previa) y se califica con el mismo criterio que el quiz. Es chip EV, sin ICM: en burbuja o mesa final usá Mis FTs. El postflop solo se analiza en el flop, con dos jugadores, cuando el que subió último preflop decide si hacer c-bet o el otro enfrenta esa c-bet; el modelo es a 50 BB con posiciones fijas (por ejemplo BTN vs BB), así que en otros spots es una referencia. Lo que el modelo no cubre (limps de varios, 4bets, turn y river) se marca como "sin analizar".</p>
+      <p class="muted" style="margin-top:12px">Cómo se analiza: cada decisión se lleva al spot más parecido del trainer (posición, stack efectivo redondeado al modelo más cercano y acción previa) y se califica con el mismo criterio que el quiz. Es chip EV, salvo que pegues los premios de la mesa final (ICM). El postflop solo se analiza en el flop, con dos jugadores, cuando el que subió último preflop decide si hacer c-bet o el otro enfrenta esa c-bet; el modelo es a 50 BB con posiciones fijas (por ejemplo BTN vs BB), así que en otros spots es una referencia. En turn, river y botes multiway no hay solver: te muestra las cuentas (precio, MDF, outs) sin calificar. Lo que el modelo no cubre (limps de varios, 5bets) se marca como "sin analizar".</p>
     </div>
   </div>
 </section>
@@ -560,7 +566,7 @@ details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[op
   <p><b>Postflop (c-bet en el flop, 50 BB):</b> frecuencias calibradas con un solver open source, <a href="https://github.com/b-inary/postflop-solver">postflop-solver</a> (AGPL-3.0; se usó solo para calcular los datos, no está dentro del trainer). Se resolvieron 70 flops (11 secos, 11 conectados, 12 monótonos, 12 pareados, 14 de dos palos y 10 rainbow mixtos) en los 4 spots (280 soluciones), elegidos para cubrir cada textura según su frecuencia real (cada flop representa a los flops parecidos por cartas altas, medias, bajas y palos), con los rangos preflop del trainer, árbol simplificado (flop 33% / 75% y raise 3x; turn y river 66% y all-in; sin donk) y explotabilidad ≤ 0,5% del bote. Cuando te toca uno de esos flops (alrededor de 3 de cada 4 manos de postflop) la frecuencia es la exacta del solver para tus dos cartas, con palos incluidos. En el resto se usa el promedio por categoría de mano en la textura, ponderado por el peso real de cada flop; en la defensa, cada flop pesa además según cuánto usa ese tamaño de apuesta. Las 6 texturas cubren el 99,8% de los flops reales (solo quedan afuera los de trips, como 7-7-7). Límites: árbol simplificado y rangos preflop del modelo del trainer, no de un solver preflop. Tu mano se clasifica en 7 categorías (valor fuerte, top pair vulnerable, pareja media, proyecto fuerte, proyecto débil, showdown, aire) y cada textura tiene una tabla editable de check / 33% / 75%. Antes de la calibración, las frecuencias salían de guías públicas: en posición en flops altos se apuesta ~90% casi siempre chico, en flops bajos ~75%, fuera de posición ~60% y en monótonos se checkea más de la mitad (<a href="https://poker.academy/blog/post/continuation-bets-basic-mechanics-and-tips">poker.academy</a>); en boards mojados se apuesta menos y más grande, y en 3bet pots secos 80–100% chico (<a href="https://www.vip-grinders.com/poker-strategy/continuation-betting/">VIP-Grinders</a>). La equity de rango vs rango y el reparto por categorías se calculan en el momento con los rangos preflop del trainer (9-max).</p>
   <p><b>Defensa vs c-bet:</b> mismas texturas y rangos que el c-bet, ahora del lado del que pagó preflop. Las frecuencias por categoría parten del MDF (mínima frecuencia de defensa: vs 33% del bote hay que seguir con ~75% del rango, vs 75% con ~57%) y de un raise polarizado (valor fuerte + proyectos); en flops monótonos casi no se sube. Hoy esas tablas están reemplazadas por las frecuencias del solver (mismo piloto de 9 flops), separadas por spot y por tamaño de apuesta; el MDF queda como referencia en la explicación.</p>
   <p><b>Mis FTs:</b> con los stacks, la ciega, el ante y los premios que cargás, el trainer resuelve en tu navegador el mismo modelo de Nash push/fold con ICM exacto (Malmuth-Harville) para cada jugador con 20 BB efectivos o menos, más el BB vs shove y el resteal sobre un open con 10–40 BB (v29), y también en chip EV para comparar (1000 iteraciones de fictitious play; contrastado con la versión en Python de las fases ICM: mismas grillas y EV con diferencias menores a 0,01). Las mesas se guardan en tu cuenta (base de datos privada del artefacto) o, si no hay conexión, en el navegador.</p>
-  <p><b>Analizar manos (v31):</b> el historial se lee en tu navegador (no se manda a ningún lado). Las posiciones salen del botón y la cantidad de jugadores (con 7–9 se usan las de 9-max, con 6 o menos las de 6-max), el stack efectivo es el menor entre vos y el rival que importa, y cada decisión se califica con el spot del trainer más cercano: open o push/fold según el stack, defensa vs open, BB vs shove, call con gente detrás, squeeze, vs 3bet y ciega contra ciega; en el flop, c-bet y defensa vs c-bet. No cubre limps de varios jugadores, 4bets, turn ni river, y es chip EV (sin ICM).</p>
+  <p><b>Analizar manos (v31):</b> el historial se lee en tu navegador (no se manda a ningún lado). Las posiciones salen del botón y la cantidad de jugadores (con 7–9 se usan las de 9-max, con 6 o menos las de 6-max), el stack efectivo es el menor entre vos y el rival que importa, y cada decisión se califica con el spot del trainer más cercano: open o push/fold según el stack, defensa vs open, BB vs shove, call con gente detrás, squeeze, vs 3bet y ciega contra ciega; en el flop, c-bet y defensa vs c-bet. Vs 4bet all-in (v32): equity contra el rango de 4bet all-in del modelo, con un piso de QQ+ y AK, y los montos reales de la mano. ICM (v32, opcional): si pegás los premios, el push/fold y los calls contra un all-in se resuelven con el mismo motor de Mis FTs (Nash con ICM exacto y los stacks de la mano). Turn, river y botes multiway no tienen solver: se muestran las cuentas (precio, MDF, outs) sin calificar. No cubre limps de varios jugadores ni 5bets.</p>
   <p>Nada de esto es output de un solver comercial ni copia de herramientas pagas. Los datos de rangos están separados del código (JSON comprimido en <code>#ranges</code>; la versión legible y editable es <code>ranges_full.json</code> en los archivos del proyecto).</p>
   </details>
 </div></footer>
@@ -2299,7 +2305,7 @@ function hhSplit(txt){
 }
 function hhParse(txt){
   const L = txt.split('\n').map(x=>x.trim()).filter(Boolean);
-  const H = {id:null, seats:[], btn:null, max:null, sbC:0, bbC:0, hero:null, cards:null, posts:{}, antes:[], acts:[], board:null, sbName:null, bbName:null};
+  const H = {id:null, seats:[], btn:null, max:null, sbC:0, bbC:0, hero:null, cards:null, posts:{}, antes:[], acts:[], board:null, turn:null, river:null, sbName:null, bbName:null};
   const head = L.find(l=>/hand|mano|game/i.test(l)) || L[0] || '';
   const mid = head.match(/(?:Hand|Mano|Game)\s*(?:#|No\.?|:)?\s*([A-Z]*[-\d]{5,})/i); if(mid) H.id = mid[1];
   const lv = L.slice(0,3).join(' ').match(/\(\s*[$€£]?\s*([\d.,]+)\s*\/\s*[$€£]?\s*([\d.,]+)/); if(lv){ H.sbC = hhNum(lv[1]); H.bbC = hhNum(lv[2]); }
@@ -2314,6 +2320,7 @@ function hhParse(txt){
     }
     if(/^\*{2,3}\s*(HOLE CARDS|PRE-?FLOP)/i.test(l)){ phase = 'pre'; continue; }
     if((m = l.match(/^\*{2,3}\s*FLOP\s*\*{2,3}\s*\[([^\]]+)\]/i))){ phase = 'flop'; H.board = m[1].trim().split(/\s+/).map(cardNorm); continue; }
+    if((m = l.match(/^\*{2,3}\s*(TURN|RIVER)\s*\*{2,3}.*\[([^\]]+)\]\s*$/i))){ phase = m[1].toLowerCase(); H[phase] = cardNorm(m[2].trim().split(/\s+/).pop()); continue; }
     if(/^\*{2,3}\s*(TURN|RIVER|SHOW ?DOWN)/i.test(l)){ phase = 'later'; continue; }
     if((m = l.match(/^Dealt to (.+?)\s*\[([^\]]+)\]/i))){ const cs = m[2].trim().split(/\s+/).map(cardNorm); if(cs.length===2 && cs.every(Boolean)){ H.hero = m[1].trim(); H.cards = cs; } continue; }
     const n = who(l); if(!n) continue;
@@ -2323,7 +2330,7 @@ function hhParse(txt){
       if(t==='ante') H.antes.push({name:n, v}); else { H.posts[n] = (H.posts[n]||0) + v; if(t==='small blind'){ H.sbName = n; if(!H.sbC) H.sbC = v; } if(t==='big blind'){ H.bbName = n; if(!H.bbC) H.bbC = v; } }
       continue;
     }
-    if(phase!=='pre' && phase!=='flop') continue;
+    if(!['pre','flop','turn','river'].includes(phase)) continue;
     const st = phase;
     if(/^folds/i.test(r)) H.acts.push({name:n, st, kind:'fold'});
     else if(/^checks/i.test(r)) H.acts.push({name:n, st, kind:'check'});
@@ -2363,6 +2370,7 @@ function hhToHand(H){
     if(!(a.name in pos)) continue;
     if(a.st!==street){ street = a.st; potFlop = pot; for(const k in com) com[k] = 0; }
     const x = {name:a.name, st:a.st, kind:a.kind};
+    x.face = Math.max(0, Math.max(...Object.values(com)) - com[a.name])/bb;
     let add = 0;
     if(a.kind==='call' || a.kind==='bet') add = a.add;
     if(a.kind==='raise') add = a.to - com[a.name];
@@ -2372,7 +2380,9 @@ function hhToHand(H){
     acts.push(x);
   }
   if(H.board && potFlop==null) potFlop = pot;
-  return {id:H.id, fmt, P, pos, st, hero:H.hero, cards:H.cards, ante, acts, board:H.board && H.board.length===3 && H.board.every(Boolean) ? H.board : null, potFlop: potFlop!=null ? potFlop/bb : null, n};
+  const anteOf = {}; for(const x of H.antes) anteOf[x.name] = (anteOf[x.name]||0) + x.v/bb;
+  const flopOk = H.board && H.board.length===3 && H.board.every(Boolean);
+  return {id:H.id, fmt, P, pos, st, hero:H.hero, cards:H.cards, ante, anteOf, turn: flopOk ? H.turn : null, river: flopOk && H.turn ? H.river : null, acts, board:H.board && H.board.length===3 && H.board.every(Boolean) ? H.board : null, potFlop: potFlop!=null ? potFlop/bb : null, n};
 }
 
 // --- motor: cada decisión tuya -> spot del trainer ---
@@ -2480,31 +2490,31 @@ function anaPost(h,pre,live){
   const me = h.hero, out = [];
   if(!h.board || live.length!==2 || !live.includes(me)) return out;
   const raises = pre.filter(x=>x.kind==='raise'||x.kind==='bet');
-  if(!raises.length) return [{skip:'Flop en bote limpeado: no está en el modelo.', real:'Flop'}];
-  if(raises.length>2) return [{skip:'Flop en bote de 4bet: no está en el modelo.', real:'Flop'}];
+  if(!raises.length) return out;
+  if(raises.length>2) return out;
   if(raises.some(x=>x.allin)) return out;
   const agg = raises[raises.length-1].name, vil = live.find(x=>x!==me), three = raises.length===2;
   const order = nm => { const p = h.pos[nm]; return p==='SB' ? (h.n===2 ? 99 : 0) : p==='BB' ? 1 : 2 + h.P.indexOf(nm); };   // heads-up: la SB es el botón y habla última
   const heroIP = order(me) > order(vil), fl = h.acts.filter(x=>x.st==='flop');
   const board = h.board.slice().sort((x,y)=>RV(y[0])-RV(x[0])), tex = texOf(board), k = kOf(h.cards);
-  if(!tex) return [{skip:'Flop de trips: no está en el modelo.', real:'Flop'}];
+  if(!tex) return out;
   const notes = [], pot = h.potFlop, eff = Math.min(h.st[me], h.st[vil]);
   const s = {fmt:'9max', board, cards:h.cards.slice(), tex, k};
   let a, real;
   if(agg===me){
     s.type = 'post'; s.cfg = three ? (heroIP?'3b_ip':'3b_oop') : (heroIP?'srp_ip':'srp_oop');
     const i = fl.findIndex(x=>x.name===me); if(i<0) return out;
-    if(fl.slice(0,i).some(x=>x.kind==='bet')) return [{skip:'El rival apostó primero en el flop (donk bet): no está en el modelo.', real:'Flop'}];
-    const x = fl[i]; s.pos = PD.cfg[s.cfg].hero;
+    if(fl.slice(0,i).some(x=>x.kind==='bet')) return out;
+    const x = fl[i]; s.pos = PD.cfg[s.cfg].hero; var ai = h.acts.indexOf(x);
     a = x.kind==='check' ? 'check' : (x.add/pot <= 0.5 ? 'small' : 'big'); real = 'Flop: '+realTxt(h,x);
     if(x.kind==='bet') notes.push(`Apostaste ${fmtN(x.add)} BB en un bote de ${fmtN(pot)} (${Math.round(x.add/pot*100)}%): se cuenta como ${a==='small'?'apuesta chica (33%)':'apuesta grande (75%)'}.`);
   } else {
     s.type = 'pdef'; const vIP = !heroIP; s.cfg = three ? (vIP?'3b_ip':'3b_oop') : (vIP?'srp_ip':'srp_oop');
     const bi = fl.findIndex(x=>x.name===vil && x.kind==='bet'); if(bi<0) return out;
-    if(fl.slice(0,bi).some(x=>x.name===me && x.kind==='bet')) return [{skip:'Apostaste primero en el flop (donk bet): no está en el modelo.', real:'Flop'}];
+    if(fl.slice(0,bi).some(x=>x.name===me && x.kind==='bet')) return out;
     const b = fl[bi], i = fl.findIndex((x,j)=>j>bi && x.name===me); if(i<0) return out;
-    if(b.allin) return [{skip:'El rival fue all-in en el flop: no está en el modelo.', real:'Flop'}];
-    const x = fl[i]; s.size = b.add/pot <= 0.5 ? 'small' : 'big'; s.pos = PD.cfg[s.cfg].vil;
+    if(b.allin) return out;
+    const x = fl[i]; s.size = b.add/pot <= 0.5 ? 'small' : 'big'; s.pos = PD.cfg[s.cfg].vil; var ai = h.acts.indexOf(x);
     a = x.kind==='fold' ? 'fold' : x.kind==='call' ? 'call' : 'raise'; real = 'Flop: '+realTxt(h,x)+` vs apuesta de ${fmtN(b.add)}`;
     notes.push(`${POSN[h.pos[vil]]} apostó ${fmtN(b.add)} BB en un bote de ${fmtN(pot)} (${Math.round(b.add/pot*100)}%): se usa la defensa vs ${s.size==='big'?'75%':'33%'}.`);
   }
@@ -2514,9 +2524,102 @@ function anaPost(h,pre,live){
   const m = anaFx(s.cfg, board); if(m){ s.fx = m.fx; s.perm = m.perm; }
   const d = anaDec(s, a, notes, real);
   if(!d.skip && s.fx && !spot(s).exact) notes.push('Tu mano no está en el rango preflop del modelo para este spot: se usa el promedio de tu categoría.');
-  out.push(d); return out;
+  d.ai = ai; out.push(d); return out;
 }
-function anaHand(h){
+// --- v32: vs 4bet all-in, ICM de mesa final y cuentas de turn/river ---
+TNAME.v4 = 'Vs 4bet all-in';
+const pctR = g => rangePct(g);
+const gradeOf = f => { const a = Object.entries(f).sort((x,y)=>y[1]-x[1]); return a[0][0]; };
+function cxDec(o){   // decisión con cálculo propio (no sale de spot()): o = {type,k,a,f,evs,unit,title,lines,grid,cap,acts,notes,real}
+  const fa = o.f[o.a]||0, best = Math.max(...Object.values(o.f));
+  const grade = fa>=best-1e-9 && fa>=0.6 ? 'ok' : fa>=0.25 ? 'mix' : 'bad';
+  let loss = null; if(o.evs){ const b = Math.max(0,...Object.values(o.evs)), got = o.a==='fold' ? 0 : (o.evs[o.a] ?? 0); loss = +Math.max(0,b-got).toFixed(4); }
+  return {s:{type:o.type, k:o.k}, a:o.a, grade, best:gradeOf(o.f), loss, unit:o.unit, title:o.title, notes:o.notes||[], real:o.real,
+    cx:{f:o.f, acts:o.acts, lines:o.lines, grid:o.grid ? o.grid.join('') : null, cap:o.cap||''}};
+}
+function anaV4(h,i,ctx){
+  const me = h.hero, x = h.acts[i], hp = h.pos[me], op = ctx.op.name, vp = h.pos[op], k = kOf(h.cards), notes = [];
+  const D = Math.min(h.st[me], h.st[op]), depth = D>42 ? '50' : '35';
+  if(D<28) notes.push(`Stack efectivo ${fmtN(D)} BB: con tan pocas fichas el modelo resube all-in directamente; se usa el de 35 BB.`);
+  else if(Math.abs(+depth-D)>=3) notes.push(`Stack efectivo real ${fmtN(D)} BB: se usa el rango del modelo de ${depth} BB.`);
+  const key = `${h.fmt}|${vp}|${hp}|${depth}`; if(!DATA.vs3bet[key]) return {skip:`Vs 4bet ${POSN[hp]} vs ${POSN[vp]}: no está en el modelo.`, real:ctx.real};
+  const jam = v3Grid(h.fmt,vp,hp,depth).map(c=>{ const p = freqs(c).push||0; return p>=0.99 ? 'P' : p>0 ? 'p' : '.'; });
+  // piso de realismo: el modelo a veces deja un 4bet all-in muy angosto (solo AA-KK); en la práctica casi nadie lo hace con menos que QQ+ y AK
+  const floor = ['AA','KK','QQ','AKs','AKo'], nModel = pctR(jam); let widened = false;
+  for(const hn of floor){ const j = HIDX[hn]; if(jam[j]!=='P'){ jam[j] = 'P'; widened = true; } }
+  if(widened) notes.push(`El modelo le da a ${POSN[vp]} un 4bet all-in de solo ~${fmtN(nModel)}% de las manos; como mínimo se toma QQ+ y AK, que es lo que casi cualquier jugador mete.`);
+  const eq = eqVsRange(k,jam), cost = Math.min(x.face, h.st[me] - (x.to - x.add) - (h.anteOf[me]||0)), pot = x.pot - (x.face - cost) + cost;
+  const ev = eq*pot - cost, need = cost/pot, m = 0.3;
+  const f = ev>m ? {call:1, fold:0} : ev<-m ? {fold:1, call:0} : {call:.5, fold:.5};
+  const a = x.kind==='fold' ? 'fold' : 'call';
+  const lines = [`${POSN[vp]} abrió, le 3beteaste y respondió con all-in. Según el modelo, a ${depth} BB ${POSN[vp]} mete 4bet all-in contra tu 3bet con ~${fmtN(pctR(jam))}% de las manos${widened?' (con el piso de QQ+ y AK)':''}.`,
+    `Contra ese rango tu ${HANDS[k]} tiene <b>${pctS(eq)}</b> de equity. Pagás ${fmtN(cost)} BB para un bote final de ${fmtN(pot)} BB: necesitás ${pctS(need)}.`,
+    `EV de pagar contra foldear: <b>${ev>=0?'+':''}${fmtN(ev)} BB</b>.${Math.abs(ev)<=m ? ' Es casi indiferente: los dos son razonables.' : ''}`,
+    'Concepto: cuando 3beteás, decidí antes qué hacés contra el all-in. Si tu mano paga el 4bet, el 3bet es por valor; si no, es un farol y lo foldeás sin dudar.'];
+  return cxDec({type:'v4', k, a, f, evs:{call:ev}, unit:'BB', title:`Vs 4bet all-in · 3beteaste en ${POSN[hp]} vs ${POSN[vp]} · ${depth} BB · ${fmtName(h.fmt)}`, lines, grid:jam, cap:`Rango de 4bet all-in de ${POSN[vp]} (modelo) · tu mano marcada`, acts:['fold','call'], notes, real:ctx.real});
+}
+const ICMC = {};
+function anaIcmSolve(h,pi,pay){
+  const x = h.P.map(nm=>h.st[nm]), ante = h.P.map(nm=>h.anteOf[nm]||0), key = [x.join(','),ante.join(','),pi,pay.join(',')].join('|');
+  if(ICMC[key]) return ICMC[key];
+  const sc = ftScenario(x,pi,ante,st=>icmExact(st,pay)), res = ftSolve(sc,pi,500);
+  const scc = ftScenario(x,pi,ante,st=>st.slice()), resc = ftSolve(scc,pi,500);
+  return ICMC[key] = {sc,res,scc,resc};
+}
+function anaIcm(h,i,ctx,pay){
+  const me = h.hero, x = h.acts[i], k = kOf(h.cards), tot = pay.reduce((a,b)=>a+b,0), u = v => v/tot*100, notes = [`ICM con los premios que pegaste (${pay.length} puestos): supone que en esta mesa están todos los que quedan en el torneo.`];
+  const pr = n => fmtN(n*100)+'%', rng = arr => { let a=0; for(let j=0;j<169;j++) a += arr[j]*W(j); return a/1326; };
+  if(ctx.kind==='rfi'){
+    const pi = h.P.indexOf(me), {res,resc} = anaIcmSolve(h,pi,pay), fr = res.r[k], fc = resc.r[k];
+    const f = {push:fr, fold:1-fr}, a = x.kind==='fold' ? 'fold' : 'push', ev = u(res.ev[k]);
+    if(x.kind==='call') notes.push('El modelo ICM es all-in o fold: el limp se evalúa como all-in.');
+    if(x.kind==='raise' && !x.allin) notes.push('El modelo ICM es all-in o fold: tu raise se evalúa como all-in.');
+    const lines = [`Con ICM y los stacks reales de la mano, desde ${POSN[h.pos[me]]} se empuja ~${pr(rng(res.r))} de las manos; en chip EV serían ~${pr(rng(resc.r))}.`,
+      `Tu ${HANDS[k]}: all-in ${pr(fr)} de las veces con ICM (en chip EV ${pr(fc)}). EV del all-in contra fold: <b>${ev>=0?'+':''}${fmt2(ev)}% del pozo de premios</b>.`,
+      fc>fr+0.2 ? 'El ICM te frena: perder el all-in te cuesta más premio del que ganás llevándote las ciegas, sobre todo si hay stacks más cortos que vos.' : fr>fc+0.2 ? 'Acá el ICM te empuja a jugar más: los que pagan también arriesgan premio, así que foldean más.' : 'En este spot el ICM casi no cambia la decisión respecto de chip EV.'];
+    return cxDec({type:'icmpush', k, a, f, evs:{push:ev}, unit:'%', title:`ICM push · ${POSN[h.pos[me]]} · ${fmtN(h.st[me])} BB · mesa final`, lines, grid:Array.from(res.r).map(v=>ftChar(v,'P','p')), cap:'Rango de all-in con ICM · tu mano marcada', acts:['fold','push'], notes, real:ctx.real});
+  }
+  const pi = h.P.indexOf(ctx.r.name), J = h.P.indexOf(me), ci = J-pi-1, {sc,res,scc,resc} = anaIcmSolve(h,pi,pay);
+  const fr = res.cs[ci][k], fc = resc.cs[ci][k], o = sc.outs[ci], oc = scc.outs[ci];
+  let num=0, den=0; for(let j=0;j<169;j++){ const w = res.r[j]*pairs(k,j); num += w*EQ(k,j); den += w; } const eq = den ? num/den : 0;
+  const evc = u(eq*o.Vlose[J] + (1-eq)*o.Vwin[J] - o.Vjfold[J]);
+  const need = (o.Vjfold[J]-o.Vwin[J])/(o.Vlose[J]-o.Vwin[J]), needC = (oc.Vjfold[J]-oc.Vwin[J])/(oc.Vlose[J]-oc.Vwin[J]);
+  const f = {call:fr, fold:1-fr}, a = x.kind==='fold' ? 'fold' : 'call';
+  const lines = [`${POSN[h.pos[ctx.r.name]]} empuja ~${pr(rng(res.r))} de las manos (Nash con ICM y los stacks de la mano). Tu ${HANDS[k]} tiene <b>${pctS(eq)}</b> contra ese rango.`,
+    `Con ICM necesitás <b>${pctS(need)}</b> de equity para pagar; en chip EV te alcanzaría con ${pctS(needC)}. Esa diferencia es el "risk premium": perder te puede dejar afuera de premios más grandes.`,
+    `Tu ${HANDS[k]} paga ${pr(fr)} de las veces con ICM (chip EV ${pr(fc)}). EV del call contra fold: <b>${evc>=0?'+':''}${fmt2(evc)}% del pozo de premios</b>.`];
+  return cxDec({type:'icmcall', k, a, f, evs:{call:evc}, unit:'%', title:`ICM vs shove · ${POSN[h.pos[me]]} vs ${POSN[h.pos[ctx.r.name]]} · mesa final`, lines, grid:Array.from(res.cs[ci]).map(v=>ftChar(v,'C','c')), cap:'Rango de call con ICM · tu mano marcada', acts:['fold','call'], notes, real:ctx.real});
+}
+const CATN = ['carta alta','pareja','doble pareja','trío','escalera','color','full','póker','escalera de color'];
+const STN = {flop:'Flop', turn:'Turn', river:'River'};
+function anaInfo(h,i){
+  const x = h.acts[i], me = h.hero, st = x.st, board = h.board.concat(st!=='flop' ? [h.turn] : [], st==='river' ? [h.river] : []).filter(Boolean);
+  if(board.length < (st==='flop'?3:st==='turn'?4:5)) return null;
+  const all = h.cards.concat(board), v = hv(all), c = hcat(v), lines = [], pc = q => Math.round(q*100)+'%';
+  const live = new Set(h.acts.filter((y,j)=>j<=i && y.kind==='fold').map(y=>y.name)), nOpp = h.P.filter(n=>n!==me && !live.has(n)).length;
+  const pot = x.pot, face = x.face;
+  if(face>0){
+    const call = Math.min(face, x.kind==='call' ? x.add || face : face), base = pot - face;
+    lines.push(`Te apuestan ${fmtN(face)} BB en un bote de ${fmtN(base)} (${pc(face/Math.max(base,0.01))} del bote). Pagando ${fmtN(call)} para ganar ${fmtN(pot)} necesitás <b>${pc(call/(pot+call))}</b> de equity.`);
+    lines.push(`Para que sus faroles no ganen solos hay que seguir con ~${pc(base/(base+face))} del rango (MDF)${nOpp>1?'; con varios rivales se puede defender menos':''}.`);
+  }
+  if(x.kind==='bet' || x.kind==='raise'){
+    const add = x.add, pb = pot;
+    lines.push(`${x.kind==='bet'?'Apostaste':'Subiste'} ${fmtN(add)} BB con ${fmtN(pb)} en el bote (${pc(add/Math.max(pb,0.01))}). El rival necesita ${pc(face>0 ? (add-face)/(pb+2*add-face) : add/(pb+2*add))} de equity para pagar, y como farol te alcanza con que foldee más de ${pc(add/(pb+add))} de las veces.`);
+  }
+  const bv = board.length===5 ? hv(board) : -1;
+  let cl = null; if(st==='flop'){ try{ cl = classify(h.cards, board); }catch(e){} }
+  lines.push(`Tu mano: <b>${CATN[c]}</b>${cl && PCAT[cl.c] ? ` (para el trainer: ${PCAT[cl.c].toLowerCase()})` : ''}${bv===v ? ' (jugás el board: no mejora con tus cartas)' : ''}.`);
+  if(st!=='river' && face>0){
+    const used = new Set(all); let outs = 0;
+    for(const d of DECK){ if(used.has(d)) continue; const nv = hv(all.concat([d])), nc = hcat(nv), bc = hcat(hv(board.concat([d])));
+      if(nc>c && nc>=2 && nc>bc) outs++; }
+    if(outs>=2){ const p1 = outs/(52-all.length); lines.push(`Tenés ~${outs} outs para mejorar en la próxima carta (~${pc(p1)}).${p1 >= face/(pot+face) ? ' Solo con eso ya tenés precio.' : ' Solo con eso no alcanza: hace falta que a veces ya vayas ganando, o cobrar más cuando ligás (implied odds).'}`); }
+  }
+  if(!lines.length) return null;
+  return {s:{type:'info', k:kOf(h.cards)}, a:x.kind, grade:'info', title:`${STN[st]} · ${handTxt(h.cards)} en ${handTxt(board)}`, real:`${STN[st]}: ${realTxt(h,x)}`, notes:[], cx:{lines, f:null, acts:[], grid:null, cap:''}};
+}
+function anaHand(h,opt={}){
   const me = h.hero, decs = [], pre = h.acts.filter(x=>x.st==='pre');
   const raises = [], callers = [], limpers = [], folded = new Set(); let heroPrev = null;
   for(let i=0;i<h.acts.length;i++){
@@ -2529,9 +2632,13 @@ function anaHand(h){
         else if(raises.length===1 && !limpers.length && !callers.length) ctx = {kind:'face1', r:raises[0]};
         else if(raises.length===1 && !limpers.length && callers.length===1) ctx = {kind:'face1c', r:raises[0], c:{name:callers[0]}};
       } else if(heroPrev.kind==='raise' && raises.length===2 && raises[0].name===me && !callers.length) ctx = {kind:'v3', r:raises[1]};
+      else if(heroPrev.kind==='raise' && raises.length===3 && raises[1].name===me && raises[2].name===raises[0].name && raises[2].allin && !callers.length) ctx = {kind:'v4', op:raises[0]};
       const real = realTxt(h,x);
-      if(ctx){ ctx.real = real; const d = anaPre(h,i,ctx); if(d) decs.push(d); }
-      else if(x.kind!=='fold' || heroPrev) decs.push({skip: heroPrev ? 'Segunda decisión preflop (4bet, call de un shove después de limpear, etc.): no está en el modelo.' : limpers.length ? 'Hubo limps antes que vos: no está en el modelo.' : raises.length>1 ? 'Ya hubo 3bet antes que vos: no está en el modelo.' : 'Varios jugadores pagaron antes que vos: no está en el modelo.', real});
+      if(ctx){ ctx.real = real; let d = null;
+        if(ctx.kind==='v4') d = anaV4(h,i,ctx);
+        else if(opt.pay && ((ctx.kind==='rfi' && Math.min(h.st[me], Math.max(...h.P.slice(h.P.indexOf(me)+1).map(n=>h.st[n])))<=20) || (ctx.kind==='face1' && ctx.r.allin && Math.min(h.st[me],h.st[ctx.r.name])<=30))){ try{ d = anaIcm(h,i,ctx,opt.pay); }catch(e){ d = null; } }
+        if(!d) d = anaPre(h,i,ctx); if(d) decs.push(d); }
+      else if(x.kind!=='fold' || heroPrev) decs.push({skip: heroPrev ? 'Segunda decisión preflop que el modelo no cubre (4bet de otro jugador, 5bet, call después de limpear, etc.).' : limpers.length ? 'Hubo limps antes que vos: no está en el modelo.' : raises.length>1 ? 'Ya hubo 3bet antes que vos: no está en el modelo.' : 'Varios jugadores pagaron antes que vos: no está en el modelo.', real});
       else decs.push({skip: limpers.length ? 'Foldeaste después de limps: no está en el modelo.' : 'Foldeaste en un bote con varias subidas o calls: no está en el modelo.', real});
       heroPrev = x;
     }
@@ -2540,13 +2647,15 @@ function anaHand(h){
     else if(x.kind==='call'){ if(!raises.length) limpers.push(x.name); else callers.push(x.name); }
   }
   const live = h.P.filter(nm=>!folded.has(nm));
-  for(const d of anaPost(h,pre,live)) decs.push(d);
+  const pd = anaPost(h,pre,live), done = new Set(pd.map(d=>d.ai));
+  for(const d of pd) decs.push(d);
+  if(h.board) h.acts.forEach((x,j)=>{ if(x.name!==me || x.st==='pre' || done.has(j) || (x.kind==='check' && !x.face)) return; const d = anaInfo(h,j); if(d) decs.push(d); });
   return decs;
 }
 function anaRecord(h,decs,src){
   const id = h.id ? 'h'+h.id : 'm'+Date.now()+Math.random().toString(36).slice(2,6);
   const rec = {id, t:Date.now(), src, cards:h.cards, pos:h.pos[h.hero], S:+h.st[h.hero].toFixed(1), fmt:h.fmt,
-    dec: decs.map(d => d.skip ? {skip:d.skip, real:d.real} : {s:d.s, a:d.a, grade:d.grade, best:d.best, loss:d.loss, unit:d.unit, title:d.title, notes:d.notes, real:d.real})};
+    dec: decs.map(d => d.skip ? {skip:d.skip, real:d.real} : {s:d.s, a:d.a, grade:d.grade, best:d.best, loss:d.loss, unit:d.unit, title:d.title, notes:d.notes, real:d.real, ...(d.cx?{cx:d.cx}:{})})};
   const j = ANA.findIndex(x=>x.id===id); if(j>=0) ANA.splice(j,1);
   ANA.push(rec); return rec;
 }
@@ -2603,15 +2712,25 @@ function amSync(){
 }
 
 // --- vista ---
-const GTXT = {ok:'Correcto', mix:'Mixta', bad:'Error'};
+const GTXT = {ok:'Correcto', mix:'Mixta', bad:'Error', info:'Cuentas'};
 const ANm = (s,x) => !x ? '' : x==='three' && s.type==='sq' ? 'Squeeze all-in' : x==='three' && s.type==='def' && +s.depth<=25 ? 'All-in' : x==='push' && s.type==='v3' ? '4bet all-in' : AN[x];
 let anaCur = [];
 function anaRow(d,j){
   if(d.skip) return `<div class="anad skip"><div class="ah"><span class="g">Sin analizar</span><span class="t">${esc(d.real||'')}</span><span class="m">${esc(d.skip)}</span></div></div>`;
   const lossT = d.loss==null ? '' : d.loss < thOf(d.unit) ? 'EV perdido ≈ 0' : `EV perdido ${unitTxt(d.loss,d.unit)}`;
+  if(d.grade==='info') return `<details class="anad info" data-j="${j}"><summary class="ah"><span class="g">Cuentas</span><span class="t">${esc(d.title)}</span><span class="m">Hiciste ${esc(d.real||'')} · sin solver para esta calle: precio, MDF y tu mano</span></summary><div class="ab"></div></details>`;
   return `<details class="anad ${d.grade}" data-j="${j}"><summary class="ah"><span class="g">${GTXT[d.grade]}</span><span class="t">${esc(d.title)}</span><span class="m">Hiciste ${esc(d.real||ANm(d.s,d.a))}${d.grade==='bad'?` · mejor ${ANm(d.s,d.best)}`:''}${lossT?' · '+lossT:''}</span></summary><div class="ab"></div></details>`;
 }
+function anaBodyCx(d){
+  const C = d.cx, bars = C.f ? C.acts.map(x=>`<div class="bar${x===d.a?' me':''}"><span>${x==='push'?'All-in':AN[x]}</span><span class="t"><i style="width:${Math.round((C.f[x]||0)*100)}%;background:var(--${{push:'push',call:'call',fold:'mute'}[x]})"></i></span><span>${Math.round((C.f[x]||0)*100)}%</span></div>`).join('') : '';
+  return `${(d.notes||[]).length?`<ul class="notes">${d.notes.map(n=>`<li>${n}</li>`).join('')}</ul>`:''}
+    ${bars?`<div class="cap">Frecuencia de acción con ${HANDS[d.s.k]}</div><div class="freqs">${bars}</div>`:''}
+    <ul>${C.lines.map(w=>`<li>${w}</li>`).join('')}</ul>
+    ${C.grid?`<div class="cap">${esc(C.cap)}</div><div class="mx an-mx"></div>`:''}
+    ${d.grade==='info'?'<p class="muted">Turn y river no tienen datos de solver: esto no cuenta como acierto ni error, son las cuentas para que revises la decisión.</p>':''}`;
+}
 function anaBody(d){
+  if(d.cx) return anaBodyCx(d);
   const s = d.s, o = spot(s), k = s.k, f = o.post ? o.pf : freqs(o.grid[k]);
   const bars = o.acts.map(([x])=>`<div class="bar${x===d.a?' me':''}"><span>${ANm(s,x)}</span><span class="t"><i style="width:${Math.round((f[x]||0)*100)}%;background:var(--${{push:'push',raise:'raise',call:'call',three:'three',fold:'mute',check:'mute',small:'call',big:'push',limp:'call'}[x]})"></i></span><span>${Math.round((f[x]||0)*100)}%</span></div>`).join('');
   const offModel = !o.acts.some(x=>x[0]===d.a) ? `<p class="muted">Tu jugada (${esc(d.real||'')}) no es una opción de este modelo, por eso cuenta como error.</p>` : '';
@@ -2631,7 +2750,7 @@ function anaHandHtml(rec,base){
 }
 function anaShow(recs,info){
   anaCur = recs.flatMap(r=>r.dec);
-  const D = anaCur.filter(d=>!d.skip), ok = D.filter(d=>d.grade==='ok').length, mix = D.filter(d=>d.grade==='mix').length, bad = D.filter(d=>d.grade==='bad').length;
+  const D = anaCur.filter(d=>!d.skip && d.grade!=='info'), ok = D.filter(d=>d.grade==='ok').length, mix = D.filter(d=>d.grade==='mix').length, bad = D.filter(d=>d.grade==='bad').length;
   const loss = D.reduce((a,d)=>a+(d.unit==='BB'&&d.loss?d.loss:0),0);
   let base = 0; const order = recs.length>1 ? recs.slice().sort((a,b)=>b.dec.filter(d=>d.grade==='bad').length - a.dec.filter(d=>d.grade==='bad').length) : recs;
   const html = order.map(r=>{ const start = anaCur.indexOf(r.dec[0]); return anaHandHtml(r, start<0?0:start); }).join('');
@@ -2648,22 +2767,27 @@ function anaShow(recs,info){
 }
 function anaOpen(el){
   const d = anaCur[+el.dataset.j], b = el.querySelector('.ab'); if(!d || b.dataset.done) return;
-  try{ b.innerHTML = anaBody(d); b.dataset.done = 1; const mx = b.querySelector('.an-mx'); if(mx){ const o = spot(d.s); drawMx(mx, o.grid, d.s.k, true); } }
+  try{ b.innerHTML = anaBody(d); b.dataset.done = 1; const mx = b.querySelector('.an-mx'); if(mx) drawMx(mx, d.cx ? d.cx.grid.split('') : spot(d.s).grid, d.s.k, true); }
   catch(e){ b.innerHTML = '<p class="muted">No pude armar el detalle de este spot.</p>'; }
 }
 function anaPractice(d){
+  if(d.cx) return;
   const {k} = d.s; show('quiz'); answered = false; cur = {...d.s, k}; render();
   toast('Practicá el mismo spot: esta vez elegí sin mirar la respuesta.');
 }
-function anaRun(txt){
-  const hands = hhSplit(txt);
+async function anaRun(txt){
+  const hands = hhSplit(txt), pay = (($('an-pay')||{}).value||'').split(/[\s;\n]+/).map(hhNum).filter(v=>v>0);
+  const opt = pay.length>=2 ? {pay} : {};
   if(!hands.length){ $('an-msg').textContent = 'No encontré manos. Pegá el historial completo, con la línea "Dealt to ..." y el "*** HOLE CARDS ***".'; return; }
   const recs = [], errs = []; let nT = 0;
+  let n = 0;
   for(const t of hands.slice(0,3000)){
+    if(++n%40===0){ $('an-msg').textContent = `Analizando… ${n} de ${Math.min(hands.length,3000)} manos`; await new Promise(r=>setTimeout(r,0)); }
     try{
       const P = hhParse(t); if(P.seats.length && !/tournament|torneo|tourney|\bTM\d/i.test(t.slice(0,300))) nT++;
       const h = hhToHand(P); if(h.err){ errs.push(h.err); continue; }
-      recs.push(anaRecord(h, anaHand(h), 'hh'));
+      recs.push(anaRecord(h, anaHand(h,opt), 'hh'));
+      if(opt.pay && n%3===0) await new Promise(r=>setTimeout(r,0));
     }catch(e){ errs.push('No pude leer una mano.'); }
   }
   anaSave(); anaHist();
@@ -2672,7 +2796,7 @@ function anaRun(txt){
   if(recs.length){ anaShow(recs, info); markDay(); save(); }
 }
 function anaHist(){
-  const D = ANA.flatMap(r=>r.dec.filter(d=>!d.skip).map(d=>({...d, rec:r})));
+  const D = ANA.flatMap(r=>r.dec.filter(d=>!d.skip && d.grade!=='info').map(d=>({...d, rec:r})));
   const ok = D.filter(d=>d.grade!=='bad').length, loss = D.reduce((a,d)=>a+(d.unit==='BB'&&d.loss?d.loss:0),0);
   $('an-kpis').innerHTML = `<div><div class="big">${ANA.length}</div><span class="muted">manos</span></div><div><div class="big">${D.length}</div><span class="muted">decisiones</span></div><div><div class="big">${D.length?Math.round(ok/D.length*100):0}%</div><span class="muted">correctas o mixtas</span></div><div><div class="big">${fmtN(loss)} BB</div><span class="muted">EV perdido (spots con EV)</span></div>`;
   const by = {}; for(const d of D){ const g = by[d.s.type] || (by[d.s.type] = {n:0, bad:0, loss:0}); g.n++; if(d.grade==='bad') g.bad++; if(d.unit==='BB' && d.loss) g.loss += d.loss; }
@@ -2680,7 +2804,7 @@ function anaHist(){
   $('an-leaks').innerHTML = rows.length ? rows.map(([t,g])=>`<div class="w"><span>${TNAME[t]||t}</span><span>${g.bad}/${g.n} errores</span><span>${g.loss>=0.05?fmtN(g.loss)+' BB':''}</span></div>`).join('') : '<p class="muted">Todavía no analizaste manos.</p>';
   const E = D.filter(d=>d.grade==='bad').slice(-25).reverse();
   anaHistE = E;
-  $('an-hist').innerHTML = E.length ? E.map((d,i)=>`<div class="w"><span><b>${HANDS[d.s.k]}</b> · ${esc(d.title)}<br><span class="muted">Hiciste ${esc(d.real||ANm(d.s,d.a))} · mejor ${ANm(d.s,d.best)}</span></span><button data-i="${i}">Practicar</button></div>`).join('') : '<p class="muted">Sin errores guardados.</p>';
+  $('an-hist').innerHTML = E.length ? E.map((d,i)=>`<div class="w"><span><b>${HANDS[d.s.k]}</b> · ${esc(d.title)}<br><span class="muted">Hiciste ${esc(d.real||ANm(d.s,d.a))} · mejor ${ANm(d.s,d.best)}</span></span>${d.cx?'':`<button data-i="${i}">Practicar</button>`}</div>`).join('') : '<p class="muted">Sin errores guardados.</p>';
 }
 let anaHistE = [];
 const AN_EX = `PokerStars Hand #250000000001: Tournament #3800000001, $10+$1 USD Hold'em No Limit - Level VIII (150/300) - 2026/12/20 21:10:00 ET
