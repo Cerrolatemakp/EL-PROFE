@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="EL PROFE">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="claude:search" content="Entrenador de póker de torneos (MTT) para practicar decisiones preflop: push/fold, open-raise, defensa contra open (call, 3bet, fold), defensa de la ciega grande contra un all-in y spots ICM de burbuja y mesa final. Recibís una mano en una mesa de 9 o 6 jugadores, elegís la acción y ves si acertaste, la frecuencia y una explicación corta. Incluye matriz de rangos 13x13 para explorar y estadísticas de progreso. Estilo oscuro con mesa de paño verde.">
+<meta name="claude:search" content="Entrenador de póker de torneos (MTT) para practicar decisiones preflop: push/fold, open-raise, defensa contra open (call, 3bet, fold), defensa de la ciega grande contra un all-in y spots ICM de burbuja y mesa final. Recibís una mano en una mesa de 9 o 6 jugadores, elegís la acción y ves si acertaste, la frecuencia y una explicación corta. Incluye matriz de rangos 13x13 para explorar, análisis de tus manos pegando el historial y estadísticas de progreso. Estilo oscuro con mesa de paño verde.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -341,14 +341,41 @@ body.focus .modeseg{display:none}
 body.focus main{padding-top:12px}
 body.focus .qtable .table{width:min(100%,calc((100vh - 60px)*1.45))}
 body.focus .fb{max-height:calc(100vh - 40px)}
+/* v31: Analizar manos */
+.anagrid{display:grid;gap:14px}
+#v-ana textarea,#v-ana .filters input{font:inherit;font-size:15px;color:var(--ink);background:#1c2320;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 10px;width:100%}
+#v-ana textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;margin-top:8px;min-height:120px}
+#v-ana h2{margin:0 0 6px}
+.anman{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.anman summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.anman .filters{margin-top:10px}
+.anah{border-top:1px solid var(--line);padding:12px 0 6px}
+.anahh{display:flex;gap:12px;align-items:center;margin-bottom:6px}.anahh>div:last-child{display:grid}
+.anahh .cards{margin:0;padding:3px 6px}.anahh .card{width:30px;font-size:22px}
+.anad{border-radius:10px;background:#1b211f;margin:6px 0;border-left:4px solid var(--fold)}
+.anad.ok{border-left-color:var(--ok)}.anad.mix{border-left-color:#6d5bd0}.anad.bad{border-left-color:var(--bad)}.anad.skip{opacity:.7}
+.anad .ah{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:10px 12px;list-style:none}
+details.anad>summary{cursor:pointer}details.anad>summary::-webkit-details-marker{display:none}
+details.anad>summary .g::before{content:'▸ ';color:var(--mute)}details.anad[open]>summary .g::before{content:'▾ '}
+.ah .g{font-weight:700;white-space:nowrap}.anad.ok .g{color:var(--ok)}.anad.mix .g{color:#a99bff}.anad.bad .g{color:#ff8a8d}
+.ah .t{font-weight:600}.ah .m{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.anad .ab{padding:0 12px 12px;font-size:14px}.anad .ab ul{padding-left:18px}.anad .ab ul.notes{color:var(--mute);font-size:13px}
+.anad .ab .freqs .bar{grid-template-columns:7.5em minmax(0,1fr) 3.5em}.anad .ab .mx{max-width:440px}
+.anad .cap{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 0 4px}
+.analist.onlybad .anah:not(.hasbad){display:none}
+.anaf{display:flex;gap:8px;align-items:center;margin:4px 0 6px;font-size:14px;color:var(--mute)}
+.anast .worst .w{grid-template-columns:minmax(0,1fr) auto auto}
+#an-hist .w{grid-template-columns:minmax(0,1fr) auto}
+#an-hist{max-height:420px;overflow:auto}
+@media (max-width:420px){nav button{padding:0 7px;font-size:14px}#snd{padding:0 8px}}
 </style>
 </head>
 <body>
 <header><div class="wrap top">
-  <div><h1>EL PROFE</h1><p>Entrenador MTT: Preflop (push/fold, open, defensa, vs 3bet, ICM), postflop c-bet y antes configurables</p></div>
+  <div><h1>EL PROFE</h1><p>Entrenador MTT: Preflop (push/fold, open, defensa, vs 3bet, ICM), postflop c-bet, antes configurables y análisis de tus manos</p></div>
   <div class="navrow"><nav role="tablist">
     <button role="tab" id="t-quiz" aria-selected="true" data-v="quiz">Quiz</button>
     <button role="tab" id="t-explore" aria-selected="false" data-v="explore">Explorar</button>
+    <button role="tab" id="t-ana" aria-selected="false" data-v="ana">Analizar</button>
     <button role="tab" id="t-stats" aria-selected="false" data-v="stats">Progreso</button>
     <button role="tab" id="t-ft" aria-selected="false" data-v="ft">Mis FTs</button>
   </nav>
@@ -455,6 +482,45 @@ body.focus .fb{max-height:calc(100vh - 40px)}
   </div>
 </section>
 
+<section class="view" id="v-ana">
+  <div class="anagrid">
+    <div class="panel">
+      <h2>Analizar tus manos</h2>
+      <p class="muted">Pegá el historial de una o muchas manos de torneo (PokerStars, GGPoker y formatos parecidos) o cargá el archivo .txt de la sesión. El Profe busca cada decisión tuya y la compara con el spot más parecido del trainer.</p>
+      <textarea id="an-txt" rows="8" placeholder="PokerStars Hand #...: Tournament #..., Hold'em No Limit - Level V (100/200)&#10;Table '...' 9-max Seat #4 is the button&#10;Seat 1: ... (12500 in chips)&#10;...&#10;*** HOLE CARDS ***&#10;Dealt to Hero [Ah Kd]&#10;..."></textarea>
+      <div class="row"><button class="primary" id="an-go">Analizar</button><button id="an-file-btn">Cargar archivo .txt</button><button id="an-ex">Ver un ejemplo</button></div>
+      <input type="file" id="an-file" accept=".txt,text/plain" multiple hidden>
+      <details class="anman" id="an-man"><summary><b>O cargá una mano a mano</b> <span class="muted">(preflop, sin historial)</span></summary>
+        <div class="filters">
+          <label>Formato<select id="am-fmt"><option value="9max">9-max</option><option value="6max">6-max</option></select></label>
+          <label>Tu posición<select id="am-pos"></select></label>
+          <label>Tus cartas<input id="am-cards" maxlength="12" placeholder="Ej: AJs, 77, Ah Kd"></label>
+          <label>Tu stack (BB)<input id="am-S" inputmode="decimal" placeholder="Ej: 22"></label>
+          <label>Qué pasó antes<select id="am-sit"><option value="rfi">Foldean hasta vos</option><option value="open">Abre un rival</option><option value="opencall">Abre un rival y otro paga</option><option value="shove">Un rival va all-in</option><option value="shovecall">All-in de un rival y otro paga</option><option value="v3">Abriste y te resuben (3bet)</option><option value="limp">La SB completa (vos en el BB)</option></select></label>
+          <label id="am-vl">Rival<select id="am-v"></select></label>
+          <label id="am-cl">El que paga<select id="am-c"></select></label>
+          <label id="am-vsl">Stack del rival (BB)<input id="am-vS" inputmode="decimal" placeholder="Vacío = igual al tuyo"></label>
+          <label>Ante<select id="am-ante"><option value="bb">BB ante</option><option value="classic">Ante clásico</option><option value="none">Sin ante</option></select></label>
+          <label>Qué hiciste<select id="am-a"><option value="fold">Fold</option><option value="call">Call / limp</option><option value="check">Check</option><option value="raise">Raise / 3bet</option><option value="allin">All-in</option></select></label>
+        </div>
+        <p class="ffmsg" id="am-msg" role="alert"></p>
+        <div class="row"><button class="primary" id="am-go">Analizar esta mano</button></div>
+      </details>
+      <p class="ffmsg" id="an-msg" role="alert"></p>
+    </div>
+    <div id="an-out"></div>
+    <div class="panel">
+      <div class="ftbar"><h2>Tus manos analizadas</h2><button id="an-clear" class="danger">Borrar</button></div>
+      <div class="kpis" id="an-kpis"></div>
+      <div class="stats anast">
+        <div><h3 class="fh">Dónde te equivocás más</h3><div class="worst" id="an-leaks"></div></div>
+        <div><h3 class="fh">Últimos errores</h3><div class="anlist" id="an-hist"></div></div>
+      </div>
+      <p class="muted" style="margin-top:12px">Cómo se analiza: cada decisión se lleva al spot más parecido del trainer (posición, stack efectivo redondeado al modelo más cercano y acción previa) y se califica con el mismo criterio que el quiz. Es chip EV, sin ICM: en burbuja o mesa final usá Mis FTs. El postflop solo se analiza en el flop, con dos jugadores, cuando el que subió último preflop decide si hacer c-bet o el otro enfrenta esa c-bet; el modelo es a 50 BB con posiciones fijas (por ejemplo BTN vs BB), así que en otros spots es una referencia. Lo que el modelo no cubre (limps de varios, 4bets, turn y river) se marca como "sin analizar".</p>
+    </div>
+  </div>
+</section>
+
 <section class="view" id="v-stats">
   <div class="panel" style="margin-bottom:12px"><h2>Racha diaria</h2><div class="dstreak" id="s-days"></div><div class="dcal" id="s-dcal"></div><p class="muted" style="margin-top:8px">Cuenta un día cuando respondés al menos una mano (quiz, repaso o Mis FTs). Si un día no jugás, la racha vuelve a cero; el récord queda.</p></div>
   <div class="kpis" id="s-kpis"></div>
@@ -494,6 +560,7 @@ body.focus .fb{max-height:calc(100vh - 40px)}
   <p><b>Postflop (c-bet en el flop, 50 BB):</b> frecuencias calibradas con un solver open source, <a href="https://github.com/b-inary/postflop-solver">postflop-solver</a> (AGPL-3.0; se usó solo para calcular los datos, no está dentro del trainer). Se resolvieron 70 flops (11 secos, 11 conectados, 12 monótonos, 12 pareados, 14 de dos palos y 10 rainbow mixtos) en los 4 spots (280 soluciones), elegidos para cubrir cada textura según su frecuencia real (cada flop representa a los flops parecidos por cartas altas, medias, bajas y palos), con los rangos preflop del trainer, árbol simplificado (flop 33% / 75% y raise 3x; turn y river 66% y all-in; sin donk) y explotabilidad ≤ 0,5% del bote. Cuando te toca uno de esos flops (alrededor de 3 de cada 4 manos de postflop) la frecuencia es la exacta del solver para tus dos cartas, con palos incluidos. En el resto se usa el promedio por categoría de mano en la textura, ponderado por el peso real de cada flop; en la defensa, cada flop pesa además según cuánto usa ese tamaño de apuesta. Las 6 texturas cubren el 99,8% de los flops reales (solo quedan afuera los de trips, como 7-7-7). Límites: árbol simplificado y rangos preflop del modelo del trainer, no de un solver preflop. Tu mano se clasifica en 7 categorías (valor fuerte, top pair vulnerable, pareja media, proyecto fuerte, proyecto débil, showdown, aire) y cada textura tiene una tabla editable de check / 33% / 75%. Antes de la calibración, las frecuencias salían de guías públicas: en posición en flops altos se apuesta ~90% casi siempre chico, en flops bajos ~75%, fuera de posición ~60% y en monótonos se checkea más de la mitad (<a href="https://poker.academy/blog/post/continuation-bets-basic-mechanics-and-tips">poker.academy</a>); en boards mojados se apuesta menos y más grande, y en 3bet pots secos 80–100% chico (<a href="https://www.vip-grinders.com/poker-strategy/continuation-betting/">VIP-Grinders</a>). La equity de rango vs rango y el reparto por categorías se calculan en el momento con los rangos preflop del trainer (9-max).</p>
   <p><b>Defensa vs c-bet:</b> mismas texturas y rangos que el c-bet, ahora del lado del que pagó preflop. Las frecuencias por categoría parten del MDF (mínima frecuencia de defensa: vs 33% del bote hay que seguir con ~75% del rango, vs 75% con ~57%) y de un raise polarizado (valor fuerte + proyectos); en flops monótonos casi no se sube. Hoy esas tablas están reemplazadas por las frecuencias del solver (mismo piloto de 9 flops), separadas por spot y por tamaño de apuesta; el MDF queda como referencia en la explicación.</p>
   <p><b>Mis FTs:</b> con los stacks, la ciega, el ante y los premios que cargás, el trainer resuelve en tu navegador el mismo modelo de Nash push/fold con ICM exacto (Malmuth-Harville) para cada jugador con 20 BB efectivos o menos, más el BB vs shove y el resteal sobre un open con 10–40 BB (v29), y también en chip EV para comparar (1000 iteraciones de fictitious play; contrastado con la versión en Python de las fases ICM: mismas grillas y EV con diferencias menores a 0,01). Las mesas se guardan en tu cuenta (base de datos privada del artefacto) o, si no hay conexión, en el navegador.</p>
+  <p><b>Analizar manos (v31):</b> el historial se lee en tu navegador (no se manda a ningún lado). Las posiciones salen del botón y la cantidad de jugadores (con 7–9 se usan las de 9-max, con 6 o menos las de 6-max), el stack efectivo es el menor entre vos y el rival que importa, y cada decisión se califica con el spot del trainer más cercano: open o push/fold según el stack, defensa vs open, BB vs shove, call con gente detrás, squeeze, vs 3bet y ciega contra ciega; en el flop, c-bet y defensa vs c-bet. No cubre limps de varios jugadores, 4bets, turn ni river, y es chip EV (sin ICM).</p>
   <p>Nada de esto es output de un solver comercial ni copia de herramientas pagas. Los datos de rangos están separados del código (JSON comprimido en <code>#ranges</code>; la versión legible y editable es <code>ranges_full.json</code> en los archivos del proyecto).</p>
   </details>
 </div></footer>
@@ -1831,6 +1898,7 @@ function show(v){
   if(v==='stats') statsRender();
   if(v==='explore') exploreRender(true);
   if(v==='ft') ftHome();
+  if(v==='ana') anaHist();
 }
 document.querySelector('nav').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.v); });
 $('acts').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; if(b.id==='next2'){ goNext(); } else answer(b.dataset.a); });
@@ -1861,7 +1929,7 @@ $('s-review').addEventListener('click', ()=>{ $('f-hands').value='errors'; show(
 $('s-reset').addEventListener('click', ()=>$('dlg').classList.add('on'));
 $('dlg-no').addEventListener('click', ()=>$('dlg').classList.remove('on'));
 // ---------- exportar / importar ----------
-const exportTxt = () => JSON.stringify({app:'mtt-trainer', v:1, exported:new Date().toISOString(), store, fts:Object.values(FTS)});
+const exportTxt = () => JSON.stringify({app:'mtt-trainer', v:1, exported:new Date().toISOString(), store, fts:Object.values(FTS), ana:ANA});
 function importData(txt){
   let d; try{ d = JSON.parse(txt); }catch(e){ return 'El archivo no es válido.'; }
   const st = d && d.app==='mtt-trainer' ? d.store : null;
@@ -1876,6 +1944,7 @@ function importData(txt){
   for(const [id,e] of Object.entries(st.fterrs||{})) if(!store.fterrs[id]) store.fterrs[id] = e;
   daysMerge([...(Array.isArray(st.days)?st.days:[]), ...st.hist.map(h=>dayStr(h.t)), ...(st.fth||[]).map(h=>dayStr(h.t))]); store.best = Math.max(store.best||0, +st.best||0); streakInfo();
   let nf = 0; for(const f of Array.isArray(d.fts)?d.fts:[]){ const c = ftClean(f, f && f.id); if(c && !FTS[c.id]){ ftSave(c); nf++; } }
+  if(Array.isArray(d.ana)){ const ids = new Set(ANA.map(x=>x.id)); for(const r of d.ana) if(r && r.id && !ids.has(r.id) && Array.isArray(r.dec) && Array.isArray(r.cards)) ANA.push(r); ANA.sort((a,b)=>a.t-b.t); anaSave(); anaHist(); }
   save(); statsRender(); renderScore(); ftRenderHome();
   return `Listo: sumé ${nh} mano${nh===1?'':'s'} al historial y ${ne} error${ne===1?'':'es'} al repaso${nf?` y ${nf} mesa${nf===1?'':'s'} final${nf===1?'':'es'}`:''}.`;
 }
@@ -2203,6 +2272,511 @@ setSound(soundOn,true);
 fillPos($('f-pos'),'9max',true);
 fsum();
 newSpot();
+// ---------- Analizar manos (v31): historiales de PokerStars/GGPoker o carga manual ----------
+const ANK = 'mttTrainer.ana', AN_MAX = 600;
+let ANA = (()=>{ try{ const a = JSON.parse(localStorage.getItem(ANK)); return Array.isArray(a) ? a : []; }catch(e){ return []; } })();
+const anaSave = () => { if(ANA.length>AN_MAX) ANA = ANA.slice(-AN_MAX); try{ localStorage.setItem(ANK, JSON.stringify(ANA)); }catch(e){} };
+const M6 = {UTG:'LJ',HJ:'HJ',CO:'CO',BTN:'BTN',SB:'SB',BB:'BB'};            // 6-max -> asiento equivalente de 9-max (mismos jugadores detrás)
+const PERMS = (()=>{ const out = [], go = (p,r) => { if(!r.length) return out.push(p); for(let i=0;i<r.length;i++) go(p+r[i], r.slice(0,i)+r.slice(i+1)); }; go('', SU); return out; })();
+const snap = (list,x) => list.reduce((b,v)=>Math.abs(v-x)<=Math.abs(b-x)?v:b, list[0]);
+const clampI = (x,lo,hi) => Math.max(lo, Math.min(hi, Math.round(x)));
+const cardNorm = c => { const m = String(c).trim().match(/^(10|[2-9TJQKA])([shdc])$/i); return m ? (m[1]==='10'?'T':m[1].toUpperCase()) + m[2].toLowerCase() : null; };
+function kOf(cards){
+  const a = RK.indexOf(cards[0][0]), b = RK.indexOf(cards[1][0]), lo = Math.min(a,b), hi = Math.max(a,b);
+  return a===b ? a*14 : cards[0][1]===cards[1][1] ? lo*13+hi : hi*13+lo;
+}
+const handTxt = cards => cards.map(c=>`${c[0]==='T'?'10':c[0]}${SYM[c[1]]}`).join('');
+const hhNum = x => { if(x==null) return NaN; let t = String(x).replace(/[^\d.,]/g,''); if(/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g,''); return parseFloat(t.replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.')); };
+
+// --- lector de historiales ---
+function hhSplit(txt){
+  const parts = String(txt).replace(/\r/g,'').split(/\n\s*\n/), hands = [];
+  for(const p of parts){
+    if(!p.trim()) continue;
+    if(/is the button/i.test(p) || !hands.length) hands.push(p); else hands[hands.length-1] += '\n' + p;
+  }
+  return hands.filter(h => /Dealt to .+\[/i.test(h));
+}
+function hhParse(txt){
+  const L = txt.split('\n').map(x=>x.trim()).filter(Boolean);
+  const H = {id:null, seats:[], btn:null, max:null, sbC:0, bbC:0, hero:null, cards:null, posts:{}, antes:[], acts:[], board:null, sbName:null, bbName:null};
+  const head = L.find(l=>/hand|mano|game/i.test(l)) || L[0] || '';
+  const mid = head.match(/(?:Hand|Mano|Game)\s*(?:#|No\.?|:)?\s*([A-Z]*[-\d]{5,})/i); if(mid) H.id = mid[1];
+  const lv = L.slice(0,3).join(' ').match(/\(\s*[$€£]?\s*([\d.,]+)\s*\/\s*[$€£]?\s*([\d.,]+)/); if(lv){ H.sbC = hhNum(lv[1]); H.bbC = hhNum(lv[2]); }
+  let phase = 'head', names = [];
+  const who = l => names.find(n => l.startsWith(n+':') || l.startsWith(n+' '));
+  for(const l of L){
+    let m;
+    if(/^\*{2,3}\s*SUMMARY/i.test(l)) break;
+    if((m = l.match(/Seat #?(\d+) is the button/i))){ H.btn = +m[1]; const mx = l.match(/(\d+)-max/i); if(mx) H.max = +mx[1]; continue; }
+    if(phase==='head' && (m = l.match(/^Seat (\d+):\s*(.+?)\s*\(\s*[$€£]?\s*([\d][\d.,]*)/i))){
+      H.seats.push({seat:+m[1], name:m[2], chips:hhNum(m[3])}); names = H.seats.map(s=>s.name).sort((a,b)=>b.length-a.length); continue;
+    }
+    if(/^\*{2,3}\s*(HOLE CARDS|PRE-?FLOP)/i.test(l)){ phase = 'pre'; continue; }
+    if((m = l.match(/^\*{2,3}\s*FLOP\s*\*{2,3}\s*\[([^\]]+)\]/i))){ phase = 'flop'; H.board = m[1].trim().split(/\s+/).map(cardNorm); continue; }
+    if(/^\*{2,3}\s*(TURN|RIVER|SHOW ?DOWN)/i.test(l)){ phase = 'later'; continue; }
+    if((m = l.match(/^Dealt to (.+?)\s*\[([^\]]+)\]/i))){ const cs = m[2].trim().split(/\s+/).map(cardNorm); if(cs.length===2 && cs.every(Boolean)){ H.hero = m[1].trim(); H.cards = cs; } continue; }
+    const n = who(l); if(!n) continue;
+    const r = l.slice(n.length).replace(/^:?\s*/,''), allin = /all-?in|allin/i.test(r);
+    if((m = r.match(/^posts (?:the )?(small blind|big blind|ante|small & big blinds)\s*[$€£]?\s*([\d.,]+)/i))){
+      const v = hhNum(m[2]), t = m[1].toLowerCase();
+      if(t==='ante') H.antes.push({name:n, v}); else { H.posts[n] = (H.posts[n]||0) + v; if(t==='small blind'){ H.sbName = n; if(!H.sbC) H.sbC = v; } if(t==='big blind'){ H.bbName = n; if(!H.bbC) H.bbC = v; } }
+      continue;
+    }
+    if(phase!=='pre' && phase!=='flop') continue;
+    const st = phase;
+    if(/^folds/i.test(r)) H.acts.push({name:n, st, kind:'fold'});
+    else if(/^checks/i.test(r)) H.acts.push({name:n, st, kind:'check'});
+    else if((m = r.match(/^calls\s*[$€£]?\s*([\d.,]+)/i))) H.acts.push({name:n, st, kind:'call', add:hhNum(m[1]), allin});
+    else if((m = r.match(/^bets\s*[$€£]?\s*([\d.,]+)/i))) H.acts.push({name:n, st, kind:'bet', add:hhNum(m[1]), allin});
+    else if((m = r.match(/^raises\s*(?:[$€£]?\s*([\d.,]+)\s*)?to\s*[$€£]?\s*([\d.,]+)/i))) H.acts.push({name:n, st, kind:'raise', to:hhNum(m[2]), allin});
+  }
+  return H;
+}
+// historial -> mano en BB con posiciones del trainer
+function hhToHand(H){
+  if(!H.hero || !H.cards) return {err:'No encontré tus cartas ("Dealt to ...").'};
+  if(!H.bbC) return {err:'No encontré el tamaño de la ciega grande.'};
+  const seats = H.seats.filter(s=>s.chips>0).sort((a,b)=>a.seat-b.seat), n = seats.length;
+  if(n<2 || H.btn==null) return {err:'No pude leer los asientos o el botón.'};
+  if(!seats.some(s=>s.name===H.hero)) return {err:'Tu nombre no aparece en los asientos.'};
+  let bi = seats.findIndex(s=>s.seat>=H.btn); if(bi<0) bi = 0;
+  if(seats[bi].seat!==H.btn){ bi = (bi-1+n)%n; }
+  const L = [...seats.slice(bi+1), ...seats.slice(0,bi+1)].map(s=>s.name);   // desde la SB hasta el botón
+  let P, fmt, labs;
+  if(n===2){ P = [L[1], L[0]]; fmt = '6max'; labs = ['SB','BB']; }
+  else {
+    P = [...L.slice(2), L[0], L[1]];
+    fmt = n<=6 || (H.max && H.max<=6) ? '6max' : '9max';
+    const base = POS[fmt]; labs = n<=base.length ? base.slice(base.length-n) : [...Array(n-base.length).fill('UTG'), ...base];
+    if(H.bbName && H.bbName!==L[1]) return {err:'Las ciegas no coinciden con el botón (ciega muerta o mesa rara).'};
+  }
+  const bb = H.bbC, pos = {}, st = {};
+  P.forEach((nm,i)=>{ pos[nm] = labs[i]; st[nm] = seats.find(s=>s.name===nm).chips/bb; });
+  const na = H.antes.length, ante = na===0 ? 'none' : na===1 ? 'bb' : 'classic';
+  // acciones en BB, con montos acumulados por calle
+  const com = {}, inv = {}, acts = [];
+  let pot = H.antes.reduce((a,x)=>a+x.v,0);
+  for(const nm of P){ com[nm] = H.posts[nm]||0; inv[nm] = (H.posts[nm]||0) + (H.antes.find(x=>x.name===nm)?.v||0); pot += H.posts[nm]||0; }
+  let street = 'pre', potFlop = null;
+  for(const a of H.acts){
+    if(!(a.name in pos)) continue;
+    if(a.st!==street){ street = a.st; potFlop = pot; for(const k in com) com[k] = 0; }
+    const x = {name:a.name, st:a.st, kind:a.kind};
+    let add = 0;
+    if(a.kind==='call' || a.kind==='bet') add = a.add;
+    if(a.kind==='raise') add = a.to - com[a.name];
+    com[a.name] += add; inv[a.name] += add; pot += add;
+    x.to = com[a.name]/bb; x.add = add/bb; x.pot = (pot-add)/bb;
+    x.allin = !!a.allin || (add>0 && inv[a.name] >= seats.find(s=>s.name===a.name).chips - 1e-6);
+    acts.push(x);
+  }
+  if(H.board && potFlop==null) potFlop = pot;
+  return {id:H.id, fmt, P, pos, st, hero:H.hero, cards:H.cards, ante, acts, board:H.board && H.board.length===3 && H.board.every(Boolean) ? H.board : null, potFlop: potFlop!=null ? potFlop/bb : null, n};
+}
+
+// --- motor: cada decisión tuya -> spot del trainer ---
+const anaHas = (o,a) => o.acts.some(x=>x[0]===a);
+function anaGrade(s,a){
+  const o = spot(s), k = s.k, f = o.post ? o.pf : freqs(o.grid[k]);
+  const fa = f[a]||0, best = Math.max(...Object.values(f));
+  const grade = fa>=best-1e-9 && fa>=0.6 ? 'ok' : fa>=0.25 ? 'mix' : 'bad';
+  const L = o.post ? null : lossOf(o,k,a);
+  const bestA = Object.entries(f).sort((x,y)=>y[1]-x[1])[0][0];
+  return {o, f, fa, grade, L, bestA};
+}
+function anaDec(s,a,notes,real){
+  let g; try{ g = anaGrade(s,a); if(!g.o.post && (!g.o.grid || g.o.grid.some(c=>c==null))) throw 0; }catch(e){ return {skip:'Ese spot no está en los datos del trainer.', real}; }
+  const inM = g.o.acts.some(x=>x[0]===a);
+  return {s, a, grade:g.grade, best:g.bestA, loss: g.L && inM ? +g.L.loss.toFixed(3) : null, unit: g.L ? g.L.unit : null, title:g.o.title, notes, real};
+}
+function anaPre(h,i,ctx){
+  const me = h.hero, hp = h.pos[me], fmt = h.fmt, act = h.acts[i], S0 = h.st[me], k = kOf(h.cards), notes = [];
+  const allin = act.allin, kind = act.kind, real = ctx.real;
+  const sOf = nm => h.st[nm];
+  const stN = (x,lo,hi,list) => { const v = list ? snap(list,x) : clampI(x,lo,hi); if(Math.abs(v-x)>=1.5) notes.push(`Stack efectivo real ${fmtN(x)} BB: se usa el modelo de ${v} BB, el más cercano.`); return v; };
+  const anteN = () => { if(h.ante!=='bb') notes.push(h.ante==='none' ? 'Mesa sin ante.' : 'Ante clásico (cada jugador).'); };
+  if(ctx.kind==='rfi'){
+    const behind = h.P.slice(h.P.indexOf(me)+1), S = Math.min(S0, Math.max(...behind.map(sOf)));
+    if(hp==='SB'){
+      if(S<=12.5){ const s = {type:'push',fmt,pos:'SB',S:stN(S,3,20),ante:h.ante,k}; anteN();
+        if(kind==='call'){ notes.push('Con este stack el modelo es all-in o fold: el limp no está.'); return anaDec(s,'limp',notes,real); }
+        if(kind==='raise' && !allin) notes.push('Con este stack el modelo es all-in o fold: tu raise se evalúa como all-in.');
+        return anaDec(s, kind==='fold'?'fold':'push', notes, real); }
+      const s = {type:'bvb',fmt,depth: S<=30?'25':'40',k}; if(Math.abs(+s.depth-S)>=3) notes.push(`Stack efectivo real ${fmtN(S)} BB: se usa el modelo de ${s.depth} BB.`);
+      if(h.n===2) notes.push('Heads-up: el modelo es ciega contra ciega en mesa llena (con ante), sirve de referencia.');
+      const a = kind==='fold' ? 'fold' : kind==='call' ? 'limp' : allin ? 'push' : 'raise';
+      return anaDec(s,a,notes,real);
+    }
+    if(S<15){ const s = {type:'push',fmt,pos:hp,S:stN(S,3,20),ante:h.ante,k}; anteN();
+      if(kind==='call'){ notes.push('Con menos de 15 BB el modelo es all-in o fold: el limp no está en el rango.'); return anaDec(s,'limp',notes,real); }
+      if(kind==='raise' && !allin) notes.push('Con menos de 15 BB el modelo es all-in o fold: tu raise se evalúa como all-in.');
+      return anaDec(s, kind==='fold'?'fold':'push', notes, real); }
+    const s = {type:'open',fmt,pos:hp,S:Math.round(S),k};
+    if(S>80) notes.push(`Stack efectivo ${fmtN(S)} BB: el modelo de open llega hasta 41+ BB.`);
+    if(kind==='call') notes.push('El limp no está en el modelo de open: se cuenta como error.');
+    if(allin && S>20) notes.push(`All-in con ${fmtN(S)} BB: a esta profundidad el modelo solo abre con raise.`);
+    return anaDec(s, kind==='fold'?'fold': kind==='call'?'limp' : allin ? 'push' : 'raise', notes, real);
+  }
+  if(ctx.kind==='bvl'){
+    const D = Math.min(S0, sOf(ctx.v)), s = {type:'bvl',fmt,depth: D<=30?'25':'40',k};
+    if(Math.abs(+s.depth-D)>=3) notes.push(`Stack efectivo real ${fmtN(D)} BB: se usa el modelo de ${s.depth} BB.`);
+    return anaDec(s, kind==='check'||kind==='call' ? 'check' : allin ? 'push' : 'raise', notes, real);
+  }
+  if(ctx.kind==='face1'){
+    const r = ctx.r, vp = h.pos[r.name], S = Math.min(S0, sOf(r.name));
+    if(r.allin){
+      if(hp==='BB'){ const s = {type:'call',fmt,pos:vp,S:stN(S,3,20),ante:h.ante,k}; anteN();
+        if(S>20.5) notes.push('El modelo de BB vs shove llega hasta 20 BB.');
+        return anaDec(s, kind==='fold'?'fold':'call', notes, real); }
+      const p9 = fmt==='6max' ? M6 : null, s = {type:'mwc',fmt:'9max',p:p9?p9[vp]:vp,S:stN(S,0,0,[8,12,16,20]),pos:p9?p9[hp]:hp,k};
+      if(p9) notes.push('Mesa de 6: se usa el asiento equivalente de 9-max (mismos jugadores detrás).');
+      if(!DATA.oc[`${s.p}|${s.S}|c1|${s.pos}`]) return {skip:'Call vs shove con gente detrás: ese cruce de posiciones no está en el modelo.', real};
+      return anaDec(s, kind==='fold'?'fold':'call', notes, real);
+    }
+    const D = Math.min(S0, sOf(r.name)), depth = String(snap([12,16,20,25,35,50], D));
+    if(Math.abs(+depth-D)>=2) notes.push(`Stack efectivo real ${fmtN(D)} BB: se usa el modelo de ${depth} BB.`);
+    if(!DATA.defend[`${fmt}|${vp}|${hp}|${depth}`]) return {skip:`Defensa ${POSN[hp]} vs ${POSN[vp]}: no está en el modelo.`, real};
+    const ms = openSize(vp,+depth); if(Math.abs(r.to-ms)>0.6) notes.push(`${POSN[vp]} abrió a ${fmtN(r.to)} BB; el modelo asume ${fmtN(ms)} BB.`);
+    if(kind==='raise' && !allin && +depth<=25) notes.push('Con este stack el modelo resube all-in: tu 3bet se evalúa como all-in.');
+    if(kind==='raise' && allin && +depth>25) notes.push('A esta profundidad el modelo resube chico (3bet), no all-in: se evalúa como 3bet.');
+    const s = {type:'def',fmt,op:vp,pos:hp,depth,k};
+    return anaDec(s, kind==='fold'?'fold': kind==='call'?'call':'three', notes, real);
+  }
+  if(ctx.kind==='face1c'){
+    const r = ctx.r, c = ctx.c, vp = h.pos[r.name], cp = h.pos[c.name];
+    if(r.allin){
+      const S = Math.min(S0, sOf(r.name)), p9 = fmt==='6max' ? M6 : null;
+      const s = {type:'mwo',fmt:'9max',p:p9?p9[vp]:vp,S:stN(S,0,0,[8,12,16,20]),i:p9?p9[cp]:cp,pos:p9?p9[hp]:hp,k};
+      if(!DATA.oc[`${s.p}|${s.S}|c2|${s.i}|${s.pos}`]) return {skip:'Overcall: ese cruce de posiciones no está en el modelo.', real};
+      return anaDec(s, kind==='fold'?'fold':'call', notes, real);
+    }
+    const D = Math.min(S0, Math.max(sOf(r.name), sOf(c.name)));
+    if(D>32) return {skip:`Squeeze con ${fmtN(D)} BB efectivos: el modelo de squeeze es all-in con 20–25 BB.`, real};
+    const depth = D<=22 ? '20' : '25'; if(Math.abs(+depth-D)>=2) notes.push(`Stack efectivo real ${fmtN(D)} BB: se usa el modelo de ${depth} BB.`);
+    if(!DATA.sq[`${fmt}|${vp}|${cp}|${hp}|${depth}`]) return {skip:'Squeeze: ese cruce de posiciones no está en el modelo.', real};
+    if(kind==='raise' && !allin) notes.push('El squeeze del modelo es all-in: tu resubida se evalúa como all-in.');
+    const s = {type:'sq',fmt,op:vp,cp,pos:hp,depth,k};
+    return anaDec(s, kind==='fold'?'fold': kind==='call'?'call':'three', notes, real);
+  }
+  if(ctx.kind==='v3'){
+    const r = ctx.r, vp = h.pos[r.name], D = Math.min(S0, sOf(r.name)), depth = String(snap([25,35,50], D));
+    if(Math.abs(+depth-D)>=2) notes.push(`Stack efectivo real ${fmtN(D)} BB: se usa el modelo de ${depth} BB.`);
+    if(!DATA.vs3bet[`${fmt}|${hp}|${vp}|${depth}`]) return {skip:`Vs 3bet ${POSN[hp]} vs ${POSN[vp]}: no está en el modelo.`, real};
+    if(+depth===25 && !r.allin) notes.push('A 25 BB el modelo toma el 3bet como all-in.');
+    const s = {type:'v3',fmt,pos:hp,vp,depth,k};
+    return anaDec(s, kind==='fold'?'fold': kind==='call'?'call':'push', notes, real);
+  }
+  return null;
+}
+const realTxt = (h,x) => x.kind==='fold'?'Fold':x.kind==='check'?'Check':x.kind==='call'?(x.allin?'Call all-in':x.to?`Call ${fmtN(x.to)}`:'Call'):x.kind==='bet'?(x.allin?'All-in':`Apuesta ${fmtN(x.add)}`):(x.allin?'All-in':x.to?`Raise a ${fmtN(x.to)}`:'Raise');
+function anaFx(cfg,board){
+  if(!PD.fx || !PD.fx[cfg]) return null;
+  const key = b => b.slice().sort().join(''), t = key(board);
+  for(const f of Object.keys(PD.fx[cfg])) for(const perm of PERMS) if(key(fxBoard(f,perm))===t) return {fx:f, perm};
+  return null;
+}
+function anaPost(h,pre,live){
+  const me = h.hero, out = [];
+  if(!h.board || live.length!==2 || !live.includes(me)) return out;
+  const raises = pre.filter(x=>x.kind==='raise'||x.kind==='bet');
+  if(!raises.length) return [{skip:'Flop en bote limpeado: no está en el modelo.', real:'Flop'}];
+  if(raises.length>2) return [{skip:'Flop en bote de 4bet: no está en el modelo.', real:'Flop'}];
+  if(raises.some(x=>x.allin)) return out;
+  const agg = raises[raises.length-1].name, vil = live.find(x=>x!==me), three = raises.length===2;
+  const order = nm => { const p = h.pos[nm]; return p==='SB' ? (h.n===2 ? 99 : 0) : p==='BB' ? 1 : 2 + h.P.indexOf(nm); };   // heads-up: la SB es el botón y habla última
+  const heroIP = order(me) > order(vil), fl = h.acts.filter(x=>x.st==='flop');
+  const board = h.board.slice().sort((x,y)=>RV(y[0])-RV(x[0])), tex = texOf(board), k = kOf(h.cards);
+  if(!tex) return [{skip:'Flop de trips: no está en el modelo.', real:'Flop'}];
+  const notes = [], pot = h.potFlop, eff = Math.min(h.st[me], h.st[vil]);
+  const s = {fmt:'9max', board, cards:h.cards.slice(), tex, k};
+  let a, real;
+  if(agg===me){
+    s.type = 'post'; s.cfg = three ? (heroIP?'3b_ip':'3b_oop') : (heroIP?'srp_ip':'srp_oop');
+    const i = fl.findIndex(x=>x.name===me); if(i<0) return out;
+    if(fl.slice(0,i).some(x=>x.kind==='bet')) return [{skip:'El rival apostó primero en el flop (donk bet): no está en el modelo.', real:'Flop'}];
+    const x = fl[i]; s.pos = PD.cfg[s.cfg].hero;
+    a = x.kind==='check' ? 'check' : (x.add/pot <= 0.5 ? 'small' : 'big'); real = 'Flop: '+realTxt(h,x);
+    if(x.kind==='bet') notes.push(`Apostaste ${fmtN(x.add)} BB en un bote de ${fmtN(pot)} (${Math.round(x.add/pot*100)}%): se cuenta como ${a==='small'?'apuesta chica (33%)':'apuesta grande (75%)'}.`);
+  } else {
+    s.type = 'pdef'; const vIP = !heroIP; s.cfg = three ? (vIP?'3b_ip':'3b_oop') : (vIP?'srp_ip':'srp_oop');
+    const bi = fl.findIndex(x=>x.name===vil && x.kind==='bet'); if(bi<0) return out;
+    if(fl.slice(0,bi).some(x=>x.name===me && x.kind==='bet')) return [{skip:'Apostaste primero en el flop (donk bet): no está en el modelo.', real:'Flop'}];
+    const b = fl[bi], i = fl.findIndex((x,j)=>j>bi && x.name===me); if(i<0) return out;
+    if(b.allin) return [{skip:'El rival fue all-in en el flop: no está en el modelo.', real:'Flop'}];
+    const x = fl[i]; s.size = b.add/pot <= 0.5 ? 'small' : 'big'; s.pos = PD.cfg[s.cfg].vil;
+    a = x.kind==='fold' ? 'fold' : x.kind==='call' ? 'call' : 'raise'; real = 'Flop: '+realTxt(h,x)+` vs apuesta de ${fmtN(b.add)}`;
+    notes.push(`${POSN[h.pos[vil]]} apostó ${fmtN(b.add)} BB en un bote de ${fmtN(pot)} (${Math.round(b.add/pot*100)}%): se usa la defensa vs ${s.size==='big'?'75%':'33%'}.`);
+  }
+  const C = PD.cfg[s.cfg], hpR = h.pos[me], vpR = h.pos[vil], mh = s.type==='post' ? C.hero : C.vil, mv = s.type==='post' ? C.vil : C.hero;
+  if(hpR!==mh || vpR!==mv) notes.push(`Tu spot real es ${POSN[hpR]} vs ${POSN[vpR]}; el modelo resuelto es ${POSN[mh]} vs ${POSN[mv]} (mismo tipo de bote y posición), tomalo como referencia.`);
+  if(Math.abs(eff-PD.depth)>=12) notes.push(`Stack efectivo ${fmtN(eff)} BB; el postflop está resuelto a ${PD.depth} BB.`);
+  const m = anaFx(s.cfg, board); if(m){ s.fx = m.fx; s.perm = m.perm; }
+  const d = anaDec(s, a, notes, real);
+  if(!d.skip && s.fx && !spot(s).exact) notes.push('Tu mano no está en el rango preflop del modelo para este spot: se usa el promedio de tu categoría.');
+  out.push(d); return out;
+}
+function anaHand(h){
+  const me = h.hero, decs = [], pre = h.acts.filter(x=>x.st==='pre');
+  const raises = [], callers = [], limpers = [], folded = new Set(); let heroPrev = null;
+  for(let i=0;i<h.acts.length;i++){
+    const x = h.acts[i]; if(x.st!=='pre') continue;
+    if(x.name===me){
+      let ctx = null;
+      if(!heroPrev){
+        if(!raises.length && !limpers.length) ctx = {kind:'rfi'};
+        else if(!raises.length && limpers.length===1 && h.pos[limpers[0]]==='SB' && h.pos[me]==='BB') ctx = {kind:'bvl', v:limpers[0]};
+        else if(raises.length===1 && !limpers.length && !callers.length) ctx = {kind:'face1', r:raises[0]};
+        else if(raises.length===1 && !limpers.length && callers.length===1) ctx = {kind:'face1c', r:raises[0], c:{name:callers[0]}};
+      } else if(heroPrev.kind==='raise' && raises.length===2 && raises[0].name===me && !callers.length) ctx = {kind:'v3', r:raises[1]};
+      const real = realTxt(h,x);
+      if(ctx){ ctx.real = real; const d = anaPre(h,i,ctx); if(d) decs.push(d); }
+      else if(x.kind!=='fold' || heroPrev) decs.push({skip: heroPrev ? 'Segunda decisión preflop (4bet, call de un shove después de limpear, etc.): no está en el modelo.' : limpers.length ? 'Hubo limps antes que vos: no está en el modelo.' : raises.length>1 ? 'Ya hubo 3bet antes que vos: no está en el modelo.' : 'Varios jugadores pagaron antes que vos: no está en el modelo.', real});
+      else decs.push({skip: limpers.length ? 'Foldeaste después de limps: no está en el modelo.' : 'Foldeaste en un bote con varias subidas o calls: no está en el modelo.', real});
+      heroPrev = x;
+    }
+    if(x.kind==='fold') folded.add(x.name);
+    else if(x.kind==='raise' || x.kind==='bet'){ raises.push(x); callers.length = 0; }
+    else if(x.kind==='call'){ if(!raises.length) limpers.push(x.name); else callers.push(x.name); }
+  }
+  const live = h.P.filter(nm=>!folded.has(nm));
+  for(const d of anaPost(h,pre,live)) decs.push(d);
+  return decs;
+}
+function anaRecord(h,decs,src){
+  const id = h.id ? 'h'+h.id : 'm'+Date.now()+Math.random().toString(36).slice(2,6);
+  const rec = {id, t:Date.now(), src, cards:h.cards, pos:h.pos[h.hero], S:+h.st[h.hero].toFixed(1), fmt:h.fmt,
+    dec: decs.map(d => d.skip ? {skip:d.skip, real:d.real} : {s:d.s, a:d.a, grade:d.grade, best:d.best, loss:d.loss, unit:d.unit, title:d.title, notes:d.notes, real:d.real})};
+  const j = ANA.findIndex(x=>x.id===id); if(j>=0) ANA.splice(j,1);
+  ANA.push(rec); return rec;
+}
+
+// --- carga manual: arma una mano sintética con las mismas reglas ---
+function amHand(){
+  const fmt = $('am-fmt').value, hp = $('am-pos').value, sit = $('am-sit').value, S = hhNum($('am-S').value), vS0 = hhNum($('am-vS').value);
+  const v = $('am-v').value, c = $('am-c').value, a = $('am-a').value, P = POS[fmt];
+  const raw = $('am-cards').value.trim();
+  let cards = null; const cs = raw.replace(/10/g,'T').match(/[2-9TJQKA][shdc]/gi);
+  if(cs && cs.length===2) cards = cs.map(cardNorm);
+  else { const m = raw.toUpperCase().replace(/\s/g,'').match(/^([2-9TJQKA])([2-9TJQKA])([SO])?$/); if(m){ const su = m[1]!==m[2] && m[3]==='S'; cards = [m[1]+'s', m[2]+(su?'s':'h')]; } }
+  if(!cards || cards[0]===cards[1]) return {err:'Escribí tus cartas así: AJs, KQo, 77 o Ah Kd.'};
+  if(!(S>=1 && S<=400)) return {err:'Poné tu stack en BB (por ejemplo 22).'};
+  const vS = vS0>=1 ? vS0 : S, st = {}; P.forEach(p=>st[p] = S);
+  const hi = P.indexOf(hp), vi = P.indexOf(v), ci = P.indexOf(c);
+  const need = {open:1, opencall:2, shove:1, shovecall:2, v3:1}[sit] || 0;
+  if(sit==='limp' && hp!=='BB') return {err:'Para "la SB completa" tenés que estar en el BB.'};
+  if(sit==='rfi' && hp==='BB') return {err:'En el BB no te pueden foldear hasta vos: elegí otra situación.'};
+  if(sit==='v3' && vi<=hi) return {err:'El que te resube tiene que hablar después de vos.'};
+  if(need && sit!=='v3' && vi>=hi) return {err:'El rival tiene que hablar antes que vos.'};
+  if(need===2 && !(ci>vi && ci<hi)) return {err:'El que paga tiene que estar entre el rival y vos.'};
+  if(need) st[v] = vS;
+  const acts = [], push = (name,kind,to,allin) => acts.push({name, st:'pre', kind, to, add:to, allin:!!allin});
+  const hk = a==='fold'?['fold']:a==='call'?['call',0]:a==='check'?['check']:a==='raise'?['raise',0]:['raise',S,true];
+  const D = Math.min(S,vS);
+  if(sit==='v3'){
+    P.slice(0,hi).forEach(p=>push(p,'fold'));
+    push(hp,'raise',openSize(hp,D)); P.slice(hi+1,vi).forEach(p=>push(p,'fold'));
+    const s3 = D>25 ? (DATA.vs3bet[`${fmt}|${hp}|${v}|${D>42?50:35}|size`]||openSize(hp,D)*3) : vS;
+    push(v,'raise',s3,D<=25); P.slice(vi+1).forEach(p=>{ if(p!==hp) push(p,'fold'); });
+    push(hp, hk[0], hk[1]||0, hk[2]);
+  } else {
+    P.slice(0,hi).forEach(p=>{
+      if(sit==='limp' && p==='SB') push(p,'call',1);
+      else if(need && p===v) push(p,'raise', sit.startsWith('shove') ? vS : openSize(v,D), sit.startsWith('shove'));
+      else if(need===2 && p===c) push(p,'call', sit.startsWith('shove') ? vS : openSize(v,D));
+      else push(p,'fold');
+    });
+    push(hp, hk[0], hk[1]||0, hk[2]);
+  }
+  const pos = Object.fromEntries(P.map(p=>[p,p]));
+  return {id:null, fmt, P, pos, st, hero:hp, cards, ante:$('am-ante').value, acts, board:null, potFlop:null, n:P.length};
+}
+function amSync(){
+  const fmt = $('am-fmt').value, P = POS[fmt], sit = $('am-sit').value, hp0 = $('am-pos').value;
+  if(!$('am-pos').options.length || $('am-pos').dataset.fmt!==fmt){ $('am-pos').innerHTML = P.map(p=>`<option value="${p}">${POSN[p]}</option>`).join(''); $('am-pos').dataset.fmt = fmt; if(P.includes(hp0)) $('am-pos').value = hp0; else $('am-pos').value = P[P.length-3]; }
+  const hp = $('am-pos').value, hi = P.indexOf(hp), vNeed = !['rfi','limp'].includes(sit), cNeed = sit==='opencall'||sit==='shovecall';
+  $('am-vl').hidden = !vNeed; $('am-vsl').hidden = !vNeed; $('am-cl').hidden = !cNeed;
+  const vOpts = sit==='v3' ? P.slice(hi+1) : P.slice(0, Math.max(0, hi - (cNeed?1:0)));
+  const v0 = $('am-v').value; $('am-v').innerHTML = vOpts.map(p=>`<option value="${p}">${POSN[p]}</option>`).join(''); if(vOpts.includes(v0)) $('am-v').value = v0;
+  const vi = P.indexOf($('am-v').value), cOpts = P.slice(vi+1, hi), c0 = $('am-c').value;
+  $('am-c').innerHTML = cOpts.map(p=>`<option value="${p}">${POSN[p]}</option>`).join(''); if(cOpts.includes(c0)) $('am-c').value = c0;
+}
+
+// --- vista ---
+const GTXT = {ok:'Correcto', mix:'Mixta', bad:'Error'};
+const ANm = (s,x) => !x ? '' : x==='three' && s.type==='sq' ? 'Squeeze all-in' : x==='three' && s.type==='def' && +s.depth<=25 ? 'All-in' : x==='push' && s.type==='v3' ? '4bet all-in' : AN[x];
+let anaCur = [];
+function anaRow(d,j){
+  if(d.skip) return `<div class="anad skip"><div class="ah"><span class="g">Sin analizar</span><span class="t">${esc(d.real||'')}</span><span class="m">${esc(d.skip)}</span></div></div>`;
+  const lossT = d.loss==null ? '' : d.loss < thOf(d.unit) ? 'EV perdido ≈ 0' : `EV perdido ${unitTxt(d.loss,d.unit)}`;
+  return `<details class="anad ${d.grade}" data-j="${j}"><summary class="ah"><span class="g">${GTXT[d.grade]}</span><span class="t">${esc(d.title)}</span><span class="m">Hiciste ${esc(d.real||ANm(d.s,d.a))}${d.grade==='bad'?` · mejor ${ANm(d.s,d.best)}`:''}${lossT?' · '+lossT:''}</span></summary><div class="ab"></div></details>`;
+}
+function anaBody(d){
+  const s = d.s, o = spot(s), k = s.k, f = o.post ? o.pf : freqs(o.grid[k]);
+  const bars = o.acts.map(([x])=>`<div class="bar${x===d.a?' me':''}"><span>${ANm(s,x)}</span><span class="t"><i style="width:${Math.round((f[x]||0)*100)}%;background:var(--${{push:'push',raise:'raise',call:'call',three:'three',fold:'mute',check:'mute',small:'call',big:'push',limp:'call'}[x]})"></i></span><span>${Math.round((f[x]||0)*100)}%</span></div>`).join('');
+  const offModel = !o.acts.some(x=>x[0]===d.a) ? `<p class="muted">Tu jugada (${esc(d.real||'')}) no es una opción de este modelo, por eso cuenta como error.</p>` : '';
+  let ex = o.post ? (s.type==='pdef' ? pdefExplain(o) : postExplain(o)) : explain(o,k);
+  if(o.post && s.fx && !o.exact) ex = ex.map(w => w===fxNote(o) ? 'Este flop está resuelto con el solver, pero tu mano no entra en el rango preflop del modelo: se usa el promedio del solver para tu categoría en este flop.' : w);
+  return `${(d.notes||[]).length?`<ul class="notes">${d.notes.map(n=>`<li>${n}</li>`).join('')}</ul>`:''}
+    <div class="cap">Frecuencia de acción ${o.post?'':`con ${HANDS[k]}`}</div><div class="freqs">${bars}</div>${offModel}
+    <ul>${ex.map(w=>`<li>${w}</li>`).join('')}</ul>
+    ${o.post ? `<div class="cap">Tu rango vs el del rival en este flop</div>${postBreak(o)}` : `<div class="cap">Matriz del spot · tu mano marcada</div><div class="mx an-mx"></div>`}
+    <div class="row"><button class="primary an-prac">Practicar este spot</button></div>`;
+}
+function anaHandHtml(rec,base){
+  const cards = rec.cards.map(cardHtml).join(''), dd = rec.dec;
+  const bad = dd.filter(d=>d.grade==='bad').length;
+  return `<div class="anah${bad?' hasbad':''}"><div class="anahh"><div class="cards">${cards}</div><div><b>${POSN[rec.pos]||rec.pos} · ${fmtN(rec.S)} BB</b><span class="muted">${rec.id && rec.id[0]==='h' ? 'Mano #'+esc(rec.id.slice(1)) : 'Carga manual'} · ${fmtName(rec.fmt)}</span></div></div>
+    ${dd.length ? dd.map((d,j)=>anaRow(d,base+j)).join('') : '<p class="muted">No hay decisiones tuyas para analizar (por ejemplo, foldeaste en el BB sin que nadie suba).</p>'}</div>`;
+}
+function anaShow(recs,info){
+  anaCur = recs.flatMap(r=>r.dec);
+  const D = anaCur.filter(d=>!d.skip), ok = D.filter(d=>d.grade==='ok').length, mix = D.filter(d=>d.grade==='mix').length, bad = D.filter(d=>d.grade==='bad').length;
+  const loss = D.reduce((a,d)=>a+(d.unit==='BB'&&d.loss?d.loss:0),0);
+  let base = 0; const order = recs.length>1 ? recs.slice().sort((a,b)=>b.dec.filter(d=>d.grade==='bad').length - a.dec.filter(d=>d.grade==='bad').length) : recs;
+  const html = order.map(r=>{ const start = anaCur.indexOf(r.dec[0]); return anaHandHtml(r, start<0?0:start); }).join('');
+  const many = recs.length>1;
+  $('an-out').innerHTML = `<div class="panel">
+    <h2>${many?`Resultado: ${recs.length} manos`:'Resultado'}</h2>
+    <div class="kpis"><div><div class="big">${D.length}</div><span class="muted">decisiones analizadas</span></div><div><div class="big">${D.length?Math.round((ok+mix)/D.length*100):0}%</div><span class="muted">correctas o mixtas</span></div><div><div class="big">${bad}</div><span class="muted">errores</span></div><div><div class="big">${fmtN(loss)} BB</div><span class="muted">EV perdido (spots con EV)</span></div></div>
+    ${info?`<p class="muted">${info}</p>`:''}
+    ${many?`<label class="anaf"><input type="checkbox" id="an-onlybad" checked> Mostrar solo las manos con errores</label>`:''}
+    <div class="analist${many?' onlybad':''}" id="an-list">${html}</div></div>`;
+  if(recs.length===1){ const first = $('an-list').querySelector('details.anad'); if(first){ first.open = true; anaOpen(first); } }
+  if(many && !bad) $('an-list').classList.remove('onlybad');
+  $('an-out').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function anaOpen(el){
+  const d = anaCur[+el.dataset.j], b = el.querySelector('.ab'); if(!d || b.dataset.done) return;
+  try{ b.innerHTML = anaBody(d); b.dataset.done = 1; const mx = b.querySelector('.an-mx'); if(mx){ const o = spot(d.s); drawMx(mx, o.grid, d.s.k, true); } }
+  catch(e){ b.innerHTML = '<p class="muted">No pude armar el detalle de este spot.</p>'; }
+}
+function anaPractice(d){
+  const {k} = d.s; show('quiz'); answered = false; cur = {...d.s, k}; render();
+  toast('Practicá el mismo spot: esta vez elegí sin mirar la respuesta.');
+}
+function anaRun(txt){
+  const hands = hhSplit(txt);
+  if(!hands.length){ $('an-msg').textContent = 'No encontré manos. Pegá el historial completo, con la línea "Dealt to ..." y el "*** HOLE CARDS ***".'; return; }
+  const recs = [], errs = []; let nT = 0;
+  for(const t of hands.slice(0,3000)){
+    try{
+      const P = hhParse(t); if(P.seats.length && !/tournament|torneo|tourney|\bTM\d/i.test(t.slice(0,300))) nT++;
+      const h = hhToHand(P); if(h.err){ errs.push(h.err); continue; }
+      recs.push(anaRecord(h, anaHand(h), 'hh'));
+    }catch(e){ errs.push('No pude leer una mano.'); }
+  }
+  anaSave(); anaHist();
+  const info = [hands.length>3000 ? 'Analicé las primeras 3000 manos.' : '', errs.length ? `${errs.length} mano${errs.length===1?'':'s'} sin leer (${[...new Set(errs)].slice(0,2).join(' ')})` : '', nT ? `${nT} mano${nT===1?' parece':'s parecen'} de cash, no de torneo: el análisis igual usa los rangos de torneo.` : ''].filter(Boolean).join(' ');
+  $('an-msg').textContent = recs.length ? '' : (errs[0] || 'No pude leer las manos.');
+  if(recs.length){ anaShow(recs, info); markDay(); save(); }
+}
+function anaHist(){
+  const D = ANA.flatMap(r=>r.dec.filter(d=>!d.skip).map(d=>({...d, rec:r})));
+  const ok = D.filter(d=>d.grade!=='bad').length, loss = D.reduce((a,d)=>a+(d.unit==='BB'&&d.loss?d.loss:0),0);
+  $('an-kpis').innerHTML = `<div><div class="big">${ANA.length}</div><span class="muted">manos</span></div><div><div class="big">${D.length}</div><span class="muted">decisiones</span></div><div><div class="big">${D.length?Math.round(ok/D.length*100):0}%</div><span class="muted">correctas o mixtas</span></div><div><div class="big">${fmtN(loss)} BB</div><span class="muted">EV perdido (spots con EV)</span></div>`;
+  const by = {}; for(const d of D){ const g = by[d.s.type] || (by[d.s.type] = {n:0, bad:0, loss:0}); g.n++; if(d.grade==='bad') g.bad++; if(d.unit==='BB' && d.loss) g.loss += d.loss; }
+  const rows = Object.entries(by).sort((a,b)=>b[1].bad-a[1].bad || b[1].loss-a[1].loss);
+  $('an-leaks').innerHTML = rows.length ? rows.map(([t,g])=>`<div class="w"><span>${TNAME[t]||t}</span><span>${g.bad}/${g.n} errores</span><span>${g.loss>=0.05?fmtN(g.loss)+' BB':''}</span></div>`).join('') : '<p class="muted">Todavía no analizaste manos.</p>';
+  const E = D.filter(d=>d.grade==='bad').slice(-25).reverse();
+  anaHistE = E;
+  $('an-hist').innerHTML = E.length ? E.map((d,i)=>`<div class="w"><span><b>${HANDS[d.s.k]}</b> · ${esc(d.title)}<br><span class="muted">Hiciste ${esc(d.real||ANm(d.s,d.a))} · mejor ${ANm(d.s,d.best)}</span></span><button data-i="${i}">Practicar</button></div>`).join('') : '<p class="muted">Sin errores guardados.</p>';
+}
+let anaHistE = [];
+const AN_EX = `PokerStars Hand #250000000001: Tournament #3800000001, $10+$1 USD Hold'em No Limit - Level VIII (150/300) - 2026/12/20 21:10:00 ET
+Table '3800000001 7' 9-max Seat #5 is the button
+Seat 1: Lucho88 (9450 in chips)
+Seat 2: Hero (7200 in chips)
+Seat 3: FishyMcFish (15800 in chips)
+Seat 4: tilteado (6300 in chips)
+Seat 5: ElNegro (11200 in chips)
+Seat 6: PumaR (8800 in chips)
+Seat 7: grinder77 (13400 in chips)
+Seat 8: AceKing99 (5100 in chips)
+Seat 9: SolCito (10050 in chips)
+grinder77: posts the ante 300
+PumaR: posts small blind 150
+grinder77: posts big blind 300
+*** HOLE CARDS ***
+Dealt to Hero [Ah Jd]
+AceKing99: folds
+SolCito: raises 300 to 600
+Lucho88: folds
+Hero: calls 600
+FishyMcFish: folds
+tilteado: folds
+ElNegro: folds
+PumaR: folds
+grinder77: folds
+*** FLOP *** [Kc 7s 2h]
+SolCito: bets 750
+Hero: calls 750
+*** TURN *** [Kc 7s 2h] [9d]
+SolCito: checks
+Hero: checks
+*** RIVER *** [Kc 7s 2h 9d] [3c]
+SolCito: checks
+Hero: checks
+*** SHOW DOWN ***
+SolCito: shows [Qs Qh] (a pair of Queens)
+Hero: shows [Ah Jd] (high card Ace)
+SolCito collected 3900 from pot
+*** SUMMARY ***
+Total pot 3900 | Rake 0
+Board [Kc 7s 2h 9d 3c]
+
+
+PokerStars Hand #250000000002: Tournament #3800000001, $10+$1 USD Hold'em No Limit - Level VIII (150/300) - 2026/12/20 21:11:30 ET
+Table '3800000001 7' 9-max Seat #6 is the button
+Seat 1: Lucho88 (9450 in chips)
+Seat 2: Hero (5250 in chips)
+Seat 3: FishyMcFish (15800 in chips)
+Seat 4: tilteado (6300 in chips)
+Seat 5: ElNegro (11200 in chips)
+Seat 6: PumaR (8650 in chips)
+Seat 7: grinder77 (12950 in chips)
+Seat 8: AceKing99 (5100 in chips)
+Seat 9: SolCito (13950 in chips)
+AceKing99: posts the ante 300
+grinder77: posts small blind 150
+AceKing99: posts big blind 300
+*** HOLE CARDS ***
+Dealt to Hero [7c 7d]
+SolCito: folds
+Lucho88: folds
+Hero: raises 300 to 600
+FishyMcFish: folds
+tilteado: folds
+ElNegro: raises 1500 to 2100
+PumaR: folds
+grinder77: folds
+AceKing99: folds
+Hero: folds
+ElNegro collected 2100 from pot
+*** SUMMARY ***
+Total pot 2100 | Rake 0`;
+
+// eventos
+$('an-go').addEventListener('click', ()=>anaRun($('an-txt').value));
+$('an-ex').addEventListener('click', ()=>{ $('an-txt').value = AN_EX; anaRun(AN_EX); });
+$('an-file-btn').addEventListener('click', ()=>$('an-file').click());
+$('an-file').addEventListener('change', async e=>{ const fs = [...e.target.files]; if(!fs.length) return; const txt = (await Promise.all(fs.map(f=>f.text()))).join('\n\n\n'); e.target.value = ''; $('an-txt').value = txt.length>20000 ? txt.slice(0,20000)+'\n…' : txt; anaRun(txt); });
+for(const id of ['am-fmt','am-pos','am-sit','am-v']) $(id).addEventListener('change', amSync);
+$('am-go').addEventListener('click', ()=>{
+  const h = amHand(); if(h.err){ $('am-msg').textContent = h.err; return; } $('am-msg').textContent = '';
+  const decs = anaHand(h).slice(-1);   // en la carga manual solo cuenta la decisión que describiste (en vs 3bet, no el open previo)
+  const rec = anaRecord(h, decs, 'man'); anaSave(); anaHist(); anaShow([rec]); markDay(); save();
+});
+$('an-out').addEventListener('toggle', e=>{ if(e.target.matches && e.target.matches('details.anad') && e.target.open) anaOpen(e.target); }, true);
+$('an-out').addEventListener('click', e=>{
+  const p = e.target.closest('.an-prac'); if(p){ const d = anaCur[+p.closest('details.anad').dataset.j]; if(d) anaPractice(d); return; }
+  if(e.target.id==='an-onlybad') $('an-list').classList.toggle('onlybad', e.target.checked);
+});
+$('an-hist').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b && anaHistE[+b.dataset.i]) anaPractice(anaHistE[+b.dataset.i]); });
+$('an-clear').addEventListener('click', ()=>{ if(!ANA.length) return; if(!confirmClear){ confirmClear = true; $('an-clear').textContent = '¿Seguro? Tocá de nuevo'; setTimeout(()=>{ confirmClear = false; $('an-clear').textContent = 'Borrar'; }, 4000); return; } confirmClear = false; $('an-clear').textContent = 'Borrar'; ANA = []; anaSave(); anaHist(); });
+let confirmClear = false;
+amSync(); anaHist();
+
 })();
 </script>
 <script>if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
